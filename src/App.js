@@ -1,16 +1,11 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import './App.css';
+import Chat from './Chat';
 
 function App() {
   const [currentText, setCurrentText] = useState('');
   const fullText = 'ButteredBothSides';
   const [textIndex, setTextIndex] = useState(0);
-  const [formData, setFormData] = useState({ name: '', email: '', motivation: '', website: '' });
-  const [formStatus, setFormStatus] = useState(null);
-  const [formError, setFormError] = useState('');
-  const [isSubmitting, setIsSubmitting] = useState(false);
-
-  const apiBase = process.env.REACT_APP_API_URL || '';
 
   const shapes = useMemo(
     () =>
@@ -31,40 +26,6 @@ function App() {
       return () => clearTimeout(timeout);
     }
   }, [textIndex, fullText]);
-
-  const handleChange = (e) => {
-    setFormData((prev) => ({ ...prev, [e.target.name]: e.target.value }));
-    if (formStatus) setFormStatus(null);
-    if (formError) setFormError('');
-  };
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setIsSubmitting(true);
-    setFormError('');
-    setFormStatus(null);
-
-    try {
-      const response = await fetch(`${apiBase}/api/pitch`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(formData),
-      });
-
-      const data = await response.json().catch(() => ({}));
-
-      if (!response.ok) {
-        throw new Error(data.error || 'Something went wrong. Please try again.');
-      }
-
-      setFormStatus('sent');
-      setFormData({ name: '', email: '', motivation: '', website: '' });
-    } catch (err) {
-      setFormError(err.message || 'Something went wrong. Please try again.');
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
 
   return (
     <div className="App">
@@ -103,39 +64,137 @@ function App() {
           </h1>
 
           <div className="status-badge">
-            <span className="status-dot" />
+            <span className="status-dot status-dot-active" />
             <span className="status-label">status:</span>
-            <span className="status-value">fully committed — internal ops only</span>
+            <span className="status-value">taking on select projects</span>
           </div>
+
+          <a href="#chat" className="hero-cta">
+            Start a project chat
+          </a>
         </header>
 
-        <section className="message-card">
-          <h2 className="message-heading">Hey there, fellow builder.</h2>
-
+        <section className="intro-card">
           <p>
-            First off — thanks for stopping by. It genuinely means a lot that you thought of
-            Buttered Both Sides when you were looking for a team to bring your idea to life.
+            We&apos;re a small, founder-led studio in Johannesburg that builds software for real businesses —
+            including our own. We specialise in custom web applications, point-of-sale systems,
+            back-office tools, and platforms that handle the messy bits: accounts, documents,
+            payments, and offline operation.
           </p>
-
           <p>
-            Here&apos;s the honest truth: we&apos;re not taking on new client projects at the
-            moment. And honestly? That&apos;s a good problem to have. We&apos;re fully occupied
-            building our own products — the ambitious, slightly chaotic kind of software that
-            reminds us why we got into this in the first place. Our roadmaps are packed, our
-            whiteboards are overflowing, and our focus is locked on shipping what we&apos;re
-            building in-house.
+            If you need something built properly, with care and an understanding of how businesses
+            actually work, let&apos;s chat.
           </p>
+        </section>
 
+        <section className="work-section">
+          <h2 className="section-heading">
+            <span className="section-prompt">&gt;_</span>
+            Work
+          </h2>
+
+          <div className="case-study">
+            <h3 className="case-study-title">
+              <a href="https://cognipos.com" target="_blank" rel="noopener noreferrer">
+                CogniPOS
+              </a>
+            </h3>
+            <p className="case-study-subtitle">
+              Point-of-sale &amp; back-office system for retail
+            </p>
+            <p>
+              <strong>The problem:</strong> Running a retail business means juggling a till, stock, suppliers,
+              staff shifts, lay-bys, loyalty programmes, and house accounts — often with patchy internet.
+              Most POS systems are either too rigid, too expensive, or fall over when the connection drops.
+            </p>
+            <p>
+              <strong>What we built:</strong> A full retail management system shaped in a live retail environment.
+              Multi-till checkout with offline selling, stock management, supplier orders, shift and Z reports,
+              lay-by handling, loyalty points, house accounts, and a ShopAssist phone app for on-the-floor stock checks.
+              It works when the internet doesn&apos;t.
+            </p>
+            <p className="case-study-stack">
+              <span className="stack-label">Stack:</span> React · Node.js · PostgreSQL · Electron · Offline-first architecture
+            </p>
+          </div>
+
+          <div className="case-study">
+            <h3 className="case-study-title">
+              <a href="https://collectivecause.org" target="_blank" rel="noopener noreferrer">
+                Collective Cause
+              </a>
+            </h3>
+            <p className="case-study-subtitle">
+              Evidence-backed municipal billing-dispute platform
+            </p>
+            <p>
+              <strong>The problem:</strong> Municipal billing disputes in South Africa are common, stressful,
+              and hard to navigate. Residents need a way to submit disputes with proper evidence, and reviewers
+              need a workflow that respects POPIA and handles sensitive documents securely.
+            </p>
+            <p>
+              <strong>What we built:</strong> A platform for members to create dispute cases with a multi-step form,
+              upload PDF bills with automatic data extraction, and provide supporting evidence. A reviewer workflow
+              with role-based access, POPIA-compliant consent handling, and secure document management. Clear,
+              transparent, and built for South African municipal realities.
+            </p>
+            <p className="case-study-stack">
+              <span className="stack-label">Stack:</span> React · Node.js · PostgreSQL · PDF parsing · Secure document handling
+            </p>
+          </div>
+        </section>
+
+        <section className="services-section">
+          <h2 className="section-heading">
+            <span className="section-prompt">&gt;_</span>
+            Services
+          </h2>
+
+          <div className="services-grid">
+            <div className="service-card">
+              <div className="service-icon">🌐</div>
+              <h3 className="service-title">Websites &amp; Web Apps</h3>
+              <p>
+                Marketing sites, web applications, member portals. Responsive, fast, and built to convert or serve.
+              </p>
+            </div>
+
+            <div className="service-card">
+              <div className="service-icon">🏪</div>
+              <h3 className="service-title">Custom Business Systems</h3>
+              <p>
+                Point-of-sale, stock management, back-office tools. Built for how your business actually works.
+              </p>
+            </div>
+
+            <div className="service-card">
+              <div className="service-icon">📄</div>
+              <h3 className="service-title">Platforms &amp; Data Handling</h3>
+              <p>
+                User accounts, multi-step forms, document uploads, PDF parsing, secure data handling, POPIA compliance.
+              </p>
+            </div>
+
+            <div className="service-card">
+              <div className="service-icon">🛠️</div>
+              <h3 className="service-title">Care &amp; Hosting</h3>
+              <p>
+                Ongoing maintenance, feature additions, hosting management, and support. We stick around.
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <section className="about-section">
+          <h2 className="section-heading">
+            <span className="section-prompt">&gt;_</span>
+            About
+          </h2>
           <p>
-            We&apos;re fortunate enough to be busy with work we&apos;re passionate about, and
-            right now every bit of our bandwidth goes there. We wish we could say yes to everyone
-            who reaches out, but adding another project would mean doing a disservice to the
-            commitments we&apos;ve already made — including the ones we&apos;ve made to ourselves.
-          </p>
-
-          <p className="message-closing">
-            We hope you understand, and we truly hope your project thrives — whether that&apos;s
-            with us down the line, or with another great team today.
+            Buttered Both Sides is a small, founder-led software studio in Johannesburg. We build the tools we run
+            our own businesses on, which means we understand what it takes to make software that actually works in
+            the real world. If you need something built with care and an understanding of the trade-offs, we&apos;d
+            love to hear from you.
           </p>
         </section>
 
@@ -154,89 +213,46 @@ function App() {
           </div>
         </div>
 
-        <section className="form-section">
+        <section className="chat-section" id="chat">
           <div className="form-header">
             <span className="form-prompt">&gt;_</span>
-            <h2>Still think we might be interested?</h2>
+            <h2>Tell us about your project</h2>
           </div>
 
           <p className="form-intro">
-            We&apos;d love to be wrong. If your project is so compelling it might change our
-            minds, tell us about it below. No promises — but we read every message that lands
-            in our inbox.
+            Chat with our AI project interviewer. It&apos;ll ask a few questions to understand what
+            you&apos;re building, then pass the details to Nico for a personal follow-up.
           </p>
 
-          <form className="pitch-form" onSubmit={handleSubmit}>
-            <div className="form-row honeypot" aria-hidden="true">
-              <label htmlFor="website">Website</label>
-              <input
-                id="website"
-                name="website"
-                type="text"
-                tabIndex={-1}
-                autoComplete="off"
-                value={formData.website}
-                onChange={handleChange}
-              />
-            </div>
+          <Chat />
 
-            <div className="form-row">
-              <label htmlFor="name">Your name</label>
-              <input
-                id="name"
-                name="name"
-                type="text"
-                placeholder="Ada Lovelace"
-                value={formData.name}
-                onChange={handleChange}
-                autoComplete="name"
-              />
-            </div>
+          <div className="fallback-contact">
+            <p>
+              Prefer email?{' '}
+              <a href="mailto:hello@butteredbothsides.com">hello@butteredbothsides.com</a>
+            </p>
+          </div>
+        </section>
 
-            <div className="form-row">
-              <label htmlFor="email">Email</label>
-              <input
-                id="email"
-                name="email"
-                type="email"
-                placeholder="you@company.com"
-                value={formData.email}
-                onChange={handleChange}
-                required
-                autoComplete="email"
-              />
-            </div>
-
-            <div className="form-row">
-              <label htmlFor="motivation">Motivate us — why should we care?</label>
-              <textarea
-                id="motivation"
-                name="motivation"
-                placeholder="What's the idea? What makes it special? Why Buttered Both Sides?"
-                value={formData.motivation}
-                onChange={handleChange}
-                required
-                rows={5}
-              />
-            </div>
-
-            <button type="submit" className="submit-btn" disabled={isSubmitting}>
-              <span className="submit-icon">{isSubmitting ? '…' : '→'}</span>
-              {isSubmitting ? 'Sending…' : 'Send your pitch'}
-            </button>
-
-            {formError && (
-              <p className="form-error" role="alert">
-                {formError}
-              </p>
-            )}
-
-            {formStatus === 'sent' && (
-              <p className="form-success" role="status">
-                Message sent — thanks for reaching out. We&apos;ll read it soon.
-              </p>
-            )}
-          </form>
+        <section className="privacy-section" id="privacy">
+          <h3 className="privacy-heading">Privacy &amp; Data</h3>
+          <p>
+            When you chat with us, we collect your name, email, phone (optional), company (optional),
+            and your project details. We use this information to understand your project and follow up
+            with you personally.
+          </p>
+          <p>
+            Your chat is processed by our AI provider, xAI. According to their{' '}
+            <a href="https://x.ai/legal/privacy-policy" target="_blank" rel="noopener noreferrer">
+              privacy policy
+            </a>
+            , they don&apos;t train models on API data and retain it for 30 days for abuse prevention.
+          </p>
+          <p>
+            We don&apos;t store full transcripts beyond the two delivery methods (webhook and email to our inbox).
+            Your information is handled in accordance with POPIA. To request deletion of your data,
+            email <a href="mailto:hello@butteredbothsides.com">hello@butteredbothsides.com</a>.
+          </p>
         </section>
 
         <footer className="footer">

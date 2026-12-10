@@ -209,12 +209,16 @@
   flex-shrink: 0;
 }
 
+.status-dot-active {
+  background: #00ffd5;
+}
+
 @keyframes status-pulse {
   0%, 100% {
-    box-shadow: 0 0 0 0 rgba(255, 60, 120, 0.6);
+    box-shadow: 0 0 0 0 rgba(0, 255, 213, 0.6);
   }
   50% {
-    box-shadow: 0 0 0 6px rgba(255, 60, 120, 0);
+    box-shadow: 0 0 0 6px rgba(0, 255, 213, 0);
   }
 }
 
@@ -226,7 +230,69 @@
   color: #00ffd5;
 }
 
-.message-card {
+.hero-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.9rem;
+  font-weight: 600;
+  padding: 0.875rem 1.75rem;
+  margin-top: 1.25rem;
+  background: linear-gradient(135deg, #00ffd5, #00c4a7);
+  color: #0a0a0f;
+  text-decoration: none;
+  border-radius: 6px;
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+
+.hero-cta:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px rgba(0, 255, 213, 0.3);
+}
+
+.intro-card {
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+  padding: 2rem;
+  margin-bottom: 3rem;
+  backdrop-filter: blur(12px);
+  line-height: 1.75;
+}
+
+.intro-card p {
+  margin-bottom: 1rem;
+  color: #c0c0d0;
+  font-size: 1.05rem;
+}
+
+.intro-card p:last-child {
+  margin-bottom: 0;
+}
+
+.section-heading {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  font-size: 1.5rem;
+  font-weight: 600;
+  margin-bottom: 2rem;
+  color: #fff;
+}
+
+.section-prompt {
+  font-family: 'JetBrains Mono', monospace;
+  color: #00ffd5;
+  font-size: 1.2rem;
+}
+
+.work-section {
+  margin-bottom: 3rem;
+}
+
+.case-study {
   background: rgba(255, 255, 255, 0.03);
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 12px;
@@ -236,26 +302,110 @@
   line-height: 1.75;
 }
 
-.message-card p {
+.case-study p {
   margin-bottom: 1rem;
   color: #c0c0d0;
-  font-size: 1.05rem;
+  font-size: 0.95rem;
 }
 
-.message-card p:last-child {
+.case-study p:last-child {
   margin-bottom: 0;
 }
 
-.message-heading {
+.case-study-title {
   font-size: 1.4rem;
   font-weight: 600;
-  margin-bottom: 1.25rem;
+  margin-bottom: 0.5rem;
   color: #fff;
 }
 
-.message-closing {
-  color: #8888a0 !important;
-  font-style: italic;
+.case-study-title a {
+  color: #00ffd5;
+  text-decoration: none;
+  transition: color 0.2s;
+}
+
+.case-study-title a:hover {
+  color: #00c4a7;
+  text-decoration: underline;
+}
+
+.case-study-subtitle {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #8888a0;
+  margin-bottom: 1.5rem !important;
+}
+
+.case-study-stack {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.8rem;
+  color: #b450ff;
+  margin-top: 1.5rem;
+}
+
+.stack-label {
+  color: #8888a0;
+  margin-right: 0.5rem;
+}
+
+.services-section {
+  margin-bottom: 3rem;
+}
+
+.services-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 1.5rem;
+}
+
+.service-card {
+  background: rgba(180, 80, 255, 0.05);
+  border: 1px solid rgba(180, 80, 255, 0.15);
+  border-radius: 12px;
+  padding: 1.75rem;
+  transition: transform 0.2s, border-color 0.2s;
+}
+
+.service-card:hover {
+  transform: translateY(-4px);
+  border-color: rgba(180, 80, 255, 0.3);
+}
+
+.service-icon {
+  font-size: 2rem;
+  margin-bottom: 1rem;
+  display: block;
+}
+
+.service-title {
+  font-size: 1.1rem;
+  font-weight: 600;
+  color: #fff;
+  margin-bottom: 0.75rem;
+}
+
+.service-card p {
+  color: #c0c0d0;
+  font-size: 0.9rem;
+  line-height: 1.6;
+}
+
+.about-section {
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+  padding: 2rem;
+  margin-bottom: 3rem;
+  backdrop-filter: blur(12px);
+  line-height: 1.75;
+}
+
+.about-section p {
+  color: #c0c0d0;
+  font-size: 1.05rem;
 }
 
 .tech-strip {
@@ -289,7 +439,7 @@
   color: #b450ff;
 }
 
-.form-section {
+.chat-section {
   background: rgba(0, 255, 213, 0.03);
   border: 1px solid rgba(0, 255, 213, 0.15);
   border-radius: 12px;
@@ -311,10 +461,61 @@
   animation: blink 1.2s step-end infinite;
 }
 
-.form-section h2 {
+.chat-section h2 {
   font-size: 1.25rem;
   font-weight: 600;
   color: #fff;
+}
+
+.fallback-contact {
+  margin-top: 1.5rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  text-align: center;
+  font-size: 0.9rem;
+  color: #8888a0;
+}
+
+.fallback-contact a {
+  color: #00ffd5;
+  text-decoration: none;
+  transition: color 0.2s;
+}
+
+.fallback-contact a:hover {
+  color: #00c4a7;
+  text-decoration: underline;
+}
+
+.privacy-section {
+  background: rgba(0, 0, 0, 0.3);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  border-radius: 12px;
+  padding: 1.5rem;
+  margin-bottom: 2.5rem;
+  line-height: 1.6;
+}
+
+.privacy-heading {
+  font-size: 1rem;
+  font-weight: 600;
+  color: #fff;
+  margin-bottom: 1rem;
+}
+
+.privacy-section p {
+  color: #8888a0;
+  font-size: 0.85rem;
+  margin-bottom: 0.75rem;
+}
+
+.privacy-section p:last-child {
+  margin-bottom: 0;
+}
+
+.privacy-section a {
+  color: #00ffd5;
+  text-decoration: underline;
 }
 
 .form-intro {
@@ -471,8 +672,11 @@
     padding: 2rem 1rem 3rem;
   }
 
-  .message-card,
-  .form-section {
+  .intro-card,
+  .case-study,
+  .about-section,
+  .chat-section,
+  .privacy-section {
     padding: 1.5rem;
   }
 
@@ -485,5 +689,13 @@
   .tech-strip {
     flex-direction: column;
     align-items: stretch;
+  }
+
+  .services-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .section-heading {
+    font-size: 1.3rem;
   }
 }
