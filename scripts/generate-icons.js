@@ -7,53 +7,63 @@
 const fs = require('fs');
 const path = require('path');
 
-// Since we don't have node-canvas installed, we'll create SVGs and use a simple approach
-// Let's create the base SVG and then we'll use Playwright to convert to PNGs
-
 const publicDir = path.join(__dirname, '..', 'public');
 
-// 1. Create base SVG icon with diamond symbol
+// 1. Create base SVG icon with FILLED bold diamond
 const iconSVG = `<?xml version="1.0" encoding="UTF-8"?>
 <svg width="512" height="512" viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="diamondGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#00ffd5;stop-opacity:1" />
+      <stop offset="50%" style="stop-color:#00ffd5;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#b450ff;stop-opacity:0.8" />
+    </linearGradient>
+    <radialGradient id="bgGlow">
+      <stop offset="0%" style="stop-color:#00ffd5;stop-opacity:0.15" />
+      <stop offset="100%" style="stop-color:#00ffd5;stop-opacity:0" />
+    </radialGradient>
+  </defs>
   <rect width="512" height="512" fill="#0a0a0f"/>
+  <ellipse cx="256" cy="256" rx="200" ry="200" fill="url(#bgGlow)"/>
   <g transform="translate(256, 256)">
-    <!-- Diamond symbol -->
-    <path d="M 0,-120 L 100,0 L 0,120 L -100,0 Z" 
+    <!-- Large filled diamond -->
+    <path d="M 0,-130 L 110,0 L 0,130 L -110,0 Z" 
+          fill="url(#diamondGradient)"/>
+    <!-- Bright outline -->
+    <path d="M 0,-130 L 110,0 L 0,130 L -110,0 Z" 
           fill="none" 
           stroke="#00ffd5" 
-          stroke-width="16" 
-          stroke-linejoin="miter"/>
-    <!-- Inner glow -->
-    <path d="M 0,-120 L 100,0 L 0,120 L -100,0 Z" 
+          stroke-width="4" 
+          stroke-linejoin="miter"
+          opacity="0.8"/>
+  </g>
+</svg>`;
+
+// 2. Create compact favicon SVG - MUCH BOLDER, fills more space
+const faviconSVG = `<?xml version="1.0" encoding="UTF-8"?>
+<svg width="32" height="32" viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="favGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#00ffd5;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#b450ff;stop-opacity:0.9" />
+    </linearGradient>
+  </defs>
+  <rect width="32" height="32" fill="#0a0a0f"/>
+  <g transform="translate(16, 16)">
+    <!-- Large filled diamond that takes up most of the space -->
+    <path d="M 0,-12 L 11,0 L 0,12 L -11,0 Z" 
+          fill="url(#favGradient)"/>
+    <!-- Bright outline for definition -->
+    <path d="M 0,-12 L 11,0 L 0,12 L -11,0 Z" 
           fill="none" 
-          stroke="url(#glow)" 
-          stroke-width="8" 
+          stroke="#00ffd5" 
+          stroke-width="1.5" 
           stroke-linejoin="miter"
           opacity="0.6"/>
   </g>
-  <defs>
-    <radialGradient id="glow">
-      <stop offset="0%" style="stop-color:#00ffd5;stop-opacity:1" />
-      <stop offset="100%" style="stop-color:#b450ff;stop-opacity:0.3" />
-    </radialGradient>
-  </defs>
 </svg>`;
 
-// 2. Create compact favicon SVG (better for small sizes)
-const faviconSVG = `<?xml version="1.0" encoding="UTF-8"?>
-<svg width="32" height="32" viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg">
-  <rect width="32" height="32" fill="#0a0a0f"/>
-  <g transform="translate(16, 16)">
-    <path d="M 0,-8 L 7,0 L 0,8 L -7,0 Z" 
-          fill="none" 
-          stroke="#00ffd5" 
-          stroke-width="2" 
-          stroke-linejoin="miter"/>
-    <circle cx="0" cy="0" r="1.5" fill="#b450ff" opacity="0.8"/>
-  </g>
-</svg>`;
-
-// 3. Create OG image with wordmark
+// 3. Create OG image with wordmark (keep as is - Nico loves it)
 const ogImageSVG = `<?xml version="1.0" encoding="UTF-8"?>
 <svg width="1200" height="630" viewBox="0 0 1200 630" xmlns="http://www.w3.org/2000/svg">
   <defs>
@@ -132,7 +142,7 @@ fs.writeFileSync(path.join(publicDir, 'favicon.svg'), faviconSVG);
 fs.writeFileSync(path.join(publicDir, 'og-image.svg'), ogImageSVG);
 
 console.log('✅ SVG files created:');
-console.log('  - public/icon.svg (base icon, 512x512)');
-console.log('  - public/favicon.svg (compact favicon)');
-console.log('  - public/og-image.svg (Open Graph image)');
+console.log('  - public/icon.svg (base icon, 512x512) - BOLD filled diamond');
+console.log('  - public/favicon.svg (compact favicon) - BOLD filled, takes up more space');
+console.log('  - public/og-image.svg (Open Graph image) - kept as is');
 console.log('\nNext: Run generate-png-icons.js to create PNG versions');

@@ -1,12 +1,22 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg width="32" height="32" viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="favGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#00ffd5;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#b450ff;stop-opacity:0.9" />
+    </linearGradient>
+  </defs>
   <rect width="32" height="32" fill="#0a0a0f"/>
   <g transform="translate(16, 16)">
-    <path d="M 0,-8 L 7,0 L 0,8 L -7,0 Z" 
+    <!-- Large filled diamond that takes up most of the space -->
+    <path d="M 0,-12 L 11,0 L 0,12 L -11,0 Z" 
+          fill="url(#favGradient)"/>
+    <!-- Bright outline for definition -->
+    <path d="M 0,-12 L 11,0 L 0,12 L -11,0 Z" 
           fill="none" 
           stroke="#00ffd5" 
-          stroke-width="2" 
-          stroke-linejoin="miter"/>
-    <circle cx="0" cy="0" r="1.5" fill="#b450ff" opacity="0.8"/>
+          stroke-width="1.5" 
+          stroke-linejoin="miter"
+          opacity="0.6"/>
   </g>
 </svg>

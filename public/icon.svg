@@ -1,25 +1,28 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg width="512" height="512" viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg">
-  <rect width="512" height="512" fill="#0a0a0f"/>
-  <g transform="translate(256, 256)">
-    <!-- Diamond symbol -->
-    <path d="M 0,-120 L 100,0 L 0,120 L -100,0 Z" 
-          fill="none" 
-          stroke="#00ffd5" 
-          stroke-width="16" 
-          stroke-linejoin="miter"/>
-    <!-- Inner glow -->
-    <path d="M 0,-120 L 100,0 L 0,120 L -100,0 Z" 
-          fill="none" 
-          stroke="url(#glow)" 
-          stroke-width="8" 
-          stroke-linejoin="miter"
-          opacity="0.6"/>
-  </g>
   <defs>
-    <radialGradient id="glow">
+    <linearGradient id="diamondGradient" x1="0%" y1="0%" x2="100%" y2="100%">
       <stop offset="0%" style="stop-color:#00ffd5;stop-opacity:1" />
-      <stop offset="100%" style="stop-color:#b450ff;stop-opacity:0.3" />
+      <stop offset="50%" style="stop-color:#00ffd5;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#b450ff;stop-opacity:0.8" />
+    </linearGradient>
+    <radialGradient id="bgGlow">
+      <stop offset="0%" style="stop-color:#00ffd5;stop-opacity:0.15" />
+      <stop offset="100%" style="stop-color:#00ffd5;stop-opacity:0" />
     </radialGradient>
   </defs>
+  <rect width="512" height="512" fill="#0a0a0f"/>
+  <ellipse cx="256" cy="256" rx="200" ry="200" fill="url(#bgGlow)"/>
+  <g transform="translate(256, 256)">
+    <!-- Large filled diamond -->
+    <path d="M 0,-130 L 110,0 L 0,130 L -110,0 Z" 
+          fill="url(#diamondGradient)"/>
+    <!-- Bright outline -->
+    <path d="M 0,-130 L 110,0 L 0,130 L -110,0 Z" 
+          fill="none" 
+          stroke="#00ffd5" 
+          stroke-width="4" 
+          stroke-linejoin="miter"
+          opacity="0.8"/>
+  </g>
 </svg>
