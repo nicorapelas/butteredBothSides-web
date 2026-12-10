@@ -42,5 +42,11 @@
       "last 1 firefox version",
       "last 1 safari version"
     ]
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.2",
+    "playwright": "^1.65.2",
+    "png-to-ico": "^3.0.2",
+    "to-ico": "^1.1.5"
   }
 }
