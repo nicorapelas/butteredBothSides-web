@@ -160,12 +160,12 @@ export default async function handler(req) {
     const result = streamText({
       model: xai(model),
       system: SYSTEM_PROMPT,
-      messages,
-      maxTokens: 500,
+      messages: messages.map(({ role, content }) => ({ role, content: String(content) })),
+      maxOutputTokens: 500,
       temperature: 0.7,
     });
 
-    return result.toDataStreamResponse();
+    return result.toTextStreamResponse();
   } catch (error) {
     console.error('Chat error:', error);
     return new Response(

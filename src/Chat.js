@@ -75,16 +75,12 @@ function Chat() {
         const { done, value } = await reader.read();
         if (done) break;
 
-        const chunk = decoder.decode(value);
-        const lines = chunk.split('\n');
+        assistantMessage.content += decoder.decode(value, { stream: true });
+        setMessages([...newMessages, { ...assistantMessage }]);
+      }
 
-        for (const line of lines) {
-          if (line.startsWith('0:')) {
-            const content = line.slice(2).replace(/^"(.*)"$/, '$1');
-            assistantMessage.content += content;
-            setMessages([...newMessages, { ...assistantMessage }]);
-          }
-        }
+      if (!assistantMessage.content.trim()) {
+        throw new Error('Empty response');
       }
 
       // After a few exchanges, show consent checkbox
