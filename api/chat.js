@@ -90,8 +90,8 @@ export default async function handler(req) {
       }
     }
 
-    // Rate limiting
-    if (ratelimit) {
+    const isNewChat = messages.filter((m) => m.role === 'user').length === 1;
+    if (ratelimit && isNewChat) {
       const ip = req.headers.get('x-forwarded-for') || req.headers.get('x-real-ip') || 'unknown';
       const { success, limit, remaining, reset } = await ratelimit.limit(ip);
 
