@@ -14,6 +14,13 @@ function App() {
     setIsChatModalOpen(true);
   };
 
+  const showPrivacy = () => {
+    setIsChatModalOpen(false);
+    requestAnimationFrame(() => {
+      document.getElementById('privacy')?.scrollIntoView({ behavior: 'smooth' });
+    });
+  };
+
   const shapes = useMemo(
     () =>
       [...Array(24)].map((_, i) => ({
@@ -268,9 +275,15 @@ function App() {
             , they don&apos;t train models on API data and retain it for 30 days for abuse prevention.
           </p>
           <p>
-            We don&apos;t store full transcripts beyond the two delivery methods (webhook and email to our inbox).
-            Your information is handled in accordance with POPIA. To request deletion of your data,
-            email <a href="mailto:hello@butteredbothsides.com">hello@butteredbothsides.com</a>.
+            Nothing is sent to Nico until you tick the consent box and press &quot;Send to Nico&quot;. The
+            website doesn&apos;t store your chat: the brief and transcript go only to Nico&apos;s inbox and
+            our private project-intake system. To stop abuse, we also keep your IP address and a chat
+            counter in a rate-limiting service for up to a day.
+          </p>
+          <p>
+            We keep your brief only for as long as we need it to discuss and deliver your project.
+            Your information is handled in line with POPIA. To see, correct or delete it, email{' '}
+            <a href="mailto:hello@butteredbothsides.com">hello@butteredbothsides.com</a>.
           </p>
         </section>
 
@@ -317,7 +330,7 @@ function App() {
             </div>
 
             <div className="chat-modal-content">
-              <Chat />
+              <Chat active={isChatModalOpen} onShowPrivacy={showPrivacy} />
             </div>
 
             <div className="chat-modal-footer">
