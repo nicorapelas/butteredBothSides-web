@@ -1,21 +1,29 @@
 {
-  "short_name": "Buttered Both Sides",
-  "name": "Buttered Both Sides — Web & Software Development",
+  "short_name": "BBS",
+  "name": "Buttered Both Sides",
+  "description": "Web & software development studio in Johannesburg",
   "icons": [
     {
+      "src": "favicon.svg",
+      "type": "image/svg+xml",
+      "sizes": "any"
+    },
+    {
       "src": "favicon.png",
-      "sizes": "64x64",
-      "type": "image/png"
+      "type": "image/png",
+      "sizes": "32x32"
     },
     {
       "src": "logo192.png",
       "type": "image/png",
-      "sizes": "192x192"
+      "sizes": "192x192",
+      "purpose": "any maskable"
     },
     {
       "src": "logo512.png",
       "type": "image/png",
-      "sizes": "512x512"
+      "sizes": "512x512",
+      "purpose": "any maskable"
     }
   ],
   "start_url": ".",
