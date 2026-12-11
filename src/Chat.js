@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import './Chat.css';
 
 const TURNSTILE_SITE_KEY = process.env.REACT_APP_TURNSTILE_SITE_KEY;
@@ -45,12 +45,11 @@ function Chat({ active = true, onShowPrivacy }) {
   const [input, setInput] = useState('');
   const [honeypot, setHoneypot] = useState('');
   const [isSending, setIsSending] = useState(false);
-  const [phase, setPhase] = useState('chatting');
+  const [phase, setPhase] = useState(TURNSTILE_SITE_KEY ? 'verifying' : 'chatting');
   const [notice, setNotice] = useState(null);
   const [consent, setConsent] = useState(false);
 
   const sessionTokenRef = useRef(null);
-  const turnstileTokenRef = useRef(null);
   const turnstileWidgetRef = useRef(null);
   const turnstileContainerRef = useRef(null);
   const messagesEndRef = useRef(null);
@@ -73,50 +72,56 @@ function Chat({ active = true, onShowPrivacy }) {
   useEffect(() => {
     if (!TURNSTILE_SITE_KEY) return undefined;
     let cancelled = false;
+
+    const startSession = async (turnstileToken) => {
+      setNotice(null);
+      try {
+        const response = await fetch('/api/chat-session', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ turnstileToken }),
+        });
+        const data = await response.json().catch(() => ({}));
+        if (cancelled) return;
+        if (response.ok && data.sessionToken) {
+          sessionTokenRef.current = data.sessionToken;
+          window.turnstile?.remove(turnstileWidgetRef.current);
+          turnstileWidgetRef.current = null;
+          setPhase('chatting');
+          return;
+        }
+        if (data.code === 'verification_failed') {
+          window.turnstile?.reset(turnstileWidgetRef.current);
+          setNotice({ text: "That didn't work. Please try the check again." });
+          return;
+        }
+        block(data.code);
+      } catch {
+        if (!cancelled) block('network');
+      }
+    };
+
     loadTurnstile()
       .then((turnstile) => {
         if (cancelled || !turnstileContainerRef.current || turnstileWidgetRef.current !== null) return;
         turnstileWidgetRef.current = turnstile.render(turnstileContainerRef.current, {
           sitekey: TURNSTILE_SITE_KEY,
           theme: 'dark',
-          appearance: 'interaction-only',
-          callback: (token) => {
-            turnstileTokenRef.current = token;
-          },
-          'expired-callback': () => {
-            turnstileTokenRef.current = null;
-          },
+          appearance: 'always',
+          callback: startSession,
           'error-callback': () => {
-            turnstileTokenRef.current = null;
+            setNotice({ text: "The check couldn't load properly. Refresh the page to try again.", email: true });
           },
         });
       })
       .catch(() => {
-        if (!cancelled) {
-          setPhase('blocked');
-          setNotice({ text: NOTICES.verification_failed, email: true });
-        }
+        if (!cancelled) block('verification_failed');
       });
     return () => {
       cancelled = true;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
-  const waitForTurnstile = useCallback(async () => {
-    if (!TURNSTILE_SITE_KEY) return null;
-    for (let waited = 0; waited < 15000; waited += 250) {
-      if (turnstileTokenRef.current) return turnstileTokenRef.current;
-      await new Promise((resolve) => setTimeout(resolve, 250));
-    }
-    return null;
-  }, []);
-
-  const consumeTurnstileToken = () => {
-    turnstileTokenRef.current = null;
-    if (window.turnstile && turnstileWidgetRef.current !== null) {
-      window.turnstile.reset(turnstileWidgetRef.current);
-    }
-  };
 
   const block = (code) => {
     setPhase(code === 'turn_limit' ? 'ready' : 'blocked');
@@ -135,28 +140,15 @@ function Chat({ active = true, onShowPrivacy }) {
     setIsSending(true);
 
     try {
-      let turnstileToken = null;
-      if (!sessionTokenRef.current && TURNSTILE_SITE_KEY) {
-        if (!turnstileTokenRef.current) setNotice({ text: "Just checking you're human…" });
-        turnstileToken = await waitForTurnstile();
-        setNotice(null);
-        if (!turnstileToken) {
-          block('verification_failed');
-          return;
-        }
-      }
-
       const response = await fetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           messages: history,
           sessionToken: sessionTokenRef.current,
-          turnstileToken,
           website: honeypot,
         }),
       });
-      if (turnstileToken) consumeTurnstileToken();
 
       if (!response.ok) {
         const { code } = await response.json().catch(() => ({}));
@@ -248,7 +240,15 @@ function Chat({ active = true, onShowPrivacy }) {
   return (
     <div className="chat-container">
       <div className="chat-messages" aria-live="polite">
-        {messages.length === 0 && (
+        {phase === 'verifying' && (
+          <div className="chat-gate">
+            <p className="chat-gate-title">Quick check before we chat</p>
+            <p>This keeps bots out of the chat. It only takes a second.</p>
+            <div className="chat-turnstile" ref={turnstileContainerRef} />
+          </div>
+        )}
+
+        {messages.length === 0 && phase !== 'verifying' && phase !== 'blocked' && (
           <div className="chat-welcome">
             <p>Hey there! I&apos;m here to learn about your project.</p>
             <p>Tell me what you&apos;re looking to build, and I&apos;ll ask a few questions to get the details.</p>
@@ -288,8 +288,6 @@ function Chat({ active = true, onShowPrivacy }) {
 
         <div ref={messagesEndRef} />
       </div>
-
-      {TURNSTILE_SITE_KEY && <div className="chat-turnstile" ref={turnstileContainerRef} />}
 
       {canType && (
         <form className="chat-input-form" onSubmit={handleSend}>

@@ -214,10 +214,28 @@
   color: #00ffd5;
 }
 
-.chat-turnstile:not(:empty) {
+.chat-gate {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 2.5rem 1rem;
+  text-align: center;
+  color: #8888a0;
+  font-size: 0.95rem;
+}
+
+.chat-gate-title {
+  color: #e0e0e0;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 1.05rem;
+}
+
+.chat-turnstile {
   display: flex;
   justify-content: center;
-  margin-bottom: 0.75rem;
+  min-height: 65px;
+  margin-top: 1rem;
 }
 
 .chat-consent-label {

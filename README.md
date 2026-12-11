@@ -12,8 +12,8 @@ If the AI variables are missing, the site still builds and renders; the chat sho
 
 ## How the chat works
 
-1. The visitor opens the chat modal. If Turnstile is configured, an interaction-only Cloudflare Turnstile check runs before the first message.
-2. The first message is checked server-side: Turnstile token, honeypot field, per-IP rate limit and the global daily cap. The server then issues a signed chat session token (HMAC, valid for 2 hours) that every later message carries, so Turnstile's single-use token is only spent once.
+1. The visitor clicks "Start a project chat". If Turnstile is configured, the modal first shows a "Quick check before we chat" step with Cloudflare's "Verify you are human" widget, and the chat only appears once it passes.
+2. `api/chat-session.mjs` checks the Turnstile token with Cloudflare, plus the per-IP rate limit and the global daily cap, then issues a signed chat session token (HMAC, valid for 2 hours) that every message and the brief must carry. Without Turnstile configured, the chat opens straight away and these checks run on the first message instead.
 3. Each message is capped in length, each chat in visitor turns (counted in Redis per session, and from the transcript as a backstop), and each reply in output tokens.
 4. The interviewer asks one question at a time (what, who for, what exists today, must-haves, timeline, ZAR budget band, name, email, optional phone and company, POPIA consent). It never quotes prices, timelines or commitments, ends off-topic chats, and treats visitor text as data rather than instructions.
 5. When it has enough, or after a few turns if the visitor wants to stop, the visitor ticks the POPIA consent box and presses **Send to Nico**.
@@ -56,7 +56,7 @@ Every variable is listed with comments in [`.env.example`](.env.example).
 
 ### Cloudflare Turnstile
 
-1. In the [Cloudflare dashboard](https://dash.cloudflare.com/), open **Turnstile** and add a widget (managed mode).
+1. In the [Cloudflare dashboard](https://dash.cloudflare.com/), open **Turnstile** and add a widget in **Managed** mode. Cloudflare then decides per visitor whether to show the checkbox or a harder challenge, or to pass them automatically.
 2. Add `butteredbothsides.com`, `www.butteredbothsides.com` and your Vercel preview hostname (or `vercel.app`) to its hostnames, otherwise the check fails on previews.
 3. Set `REACT_APP_TURNSTILE_SITE_KEY` (site key) and `TURNSTILE_SECRET_KEY` (secret key), then redeploy: the site key is compiled into the front end.
 

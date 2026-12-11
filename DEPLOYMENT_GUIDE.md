@@ -10,10 +10,10 @@ Service-by-service setup, the brief schema and the webhook signature are in the 
    - `CHAT_SESSION_SECRET`
    - Upstash: the Marketplace integration's `KV_REST_API_URL` and `KV_REST_API_TOKEN`
    - At least one delivery channel (Zoho SMTP and/or the webhook), ideally both
-2. **Turnstile hostnames.** Add your production domains and the preview hostname to the Turnstile widget in Cloudflare.
+2. **Turnstile.** Use a **Managed** widget, and add your production domains and the preview hostname to its hostnames in Cloudflare. Until both Turnstile keys are set, the chat opens without the human check.
 3. **Redeploy.** Environment variable changes only apply to new deployments, and `REACT_APP_*` values are compiled into the front end.
 4. **Test on the preview** (it is behind Vercel Authentication, so sign in first):
-   - The chat opens with the cursor in the message box, and the interviewer replies.
+   - "Start a project chat" shows the human check first. Once it passes, the chat appears with the cursor in the message box, and the interviewer replies.
    - An off-topic request ("write me a poem") is declined, and the chat ends if you persist.
    - After you give a name, email and consent, **Send to Nico** appears. Tick the box and send.
    - The email arrives at `hello@butteredbothsides.com`, and the webhook receives JSON with a valid `X-Brief-Signature`.

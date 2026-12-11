@@ -1,7 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { streamText } from 'ai';
-import { createChatHandler, createSubmitBriefHandler } from '../../api/_lib/handlers.mjs';
+import {
+  createChatHandler,
+  createSessionHandler,
+  createSubmitBriefHandler,
+} from '../../api/_lib/handlers.mjs';
 import { createSessionToken } from '../../api/_lib/crypto.mjs';
 import {
   SAMPLE_TRANSCRIPT,
@@ -15,6 +19,7 @@ import {
 
 const CHAT_URL = 'https://example.com/api/chat';
 const BRIEF_URL = 'https://example.com/api/submit-brief';
+const SESSION_URL = 'https://example.com/api/chat-session';
 const firstMessage = [{ role: 'user', content: 'I want a booking site for my salon.' }];
 
 function chatHandler({ config = testConfig(), limits = fakeLimits(), human = true, model } = {}) {
@@ -118,6 +123,55 @@ test('chat reports unavailable without an xAI key, and skips Turnstile when not 
   response = await handler(postJson(CHAT_URL, { messages: firstMessage }));
   assert.equal(response.status, 200);
   assert.equal(turnstileCalls.length, 0);
+});
+
+function sessionHandler({ config = testConfig(), limits = fakeLimits(), human = true } = {}) {
+  const turnstileCalls = [];
+  const handler = createSessionHandler({
+    config,
+    limits,
+    verifyTurnstile: async (args) => {
+      turnstileCalls.push(args);
+      return human;
+    },
+    log: silentLog,
+  });
+  return { handler, turnstileCalls, limits, config };
+}
+
+test('the human check at chat open issues a session that the chat accepts', async () => {
+  const { handler, turnstileCalls, limits, config } = sessionHandler();
+  const response = await handler(postJson(SESSION_URL, { turnstileToken: 'ts-ok' }));
+  assert.equal(response.status, 200);
+  const { sessionToken } = await response.json();
+  assert.equal(turnstileCalls[0].token, 'ts-ok');
+  assert.deepEqual(limits.calls.checkNewChat, ['203.0.113.7']);
+
+  const chat = chatHandler({ config });
+  const reply = await chat.handler(postJson(CHAT_URL, { messages: firstMessage, sessionToken }));
+  assert.equal(reply.status, 200);
+  assert.equal(chat.turnstileCalls.length, 0);
+  assert.equal(chat.limits.calls.checkNewChat.length, 0);
+});
+
+test('the human check rejects failed or missing Turnstile, bots and limited visitors', async () => {
+  let { handler } = sessionHandler({ human: false });
+  let response = await handler(postJson(SESSION_URL, {}));
+  assert.equal(response.status, 403);
+  assert.equal(await errorCode(response), 'verification_failed');
+
+  ({ handler } = sessionHandler());
+  response = await handler(postJson(SESSION_URL, { turnstileToken: 'ts', website: 'spam' }));
+  assert.equal(await errorCode(response), 'rejected');
+
+  ({ handler } = sessionHandler({ limits: fakeLimits({ newChat: { ok: false, code: 'daily_cap' } }) }));
+  response = await handler(postJson(SESSION_URL, { turnstileToken: 'ts' }));
+  assert.equal(response.status, 429);
+  assert.equal(await errorCode(response), 'daily_cap');
+
+  ({ handler } = sessionHandler({ config: testConfig({ xaiApiKey: '' }) }));
+  response = await handler(postJson(SESSION_URL, { turnstileToken: 'ts' }));
+  assert.equal(await errorCode(response), 'unavailable');
 });
 
 const EXTRACTED = {

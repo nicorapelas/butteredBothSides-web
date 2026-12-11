@@ -52,6 +52,42 @@ async function readJson(request) {
 
 const honeypotFilled = (body) => typeof body.website === 'string' && body.website.trim() !== '';
 
+async function startSession({ config, limits, verifyTurnstile, turnstileToken, ip, log }) {
+  if (config.turnstileSecret) {
+    const human = await verifyTurnstile({ secret: config.turnstileSecret, token: turnstileToken, ip, log });
+    if (!human) return { ok: false, code: 'verification_failed' };
+  }
+  const allowed = await limits.checkNewChat(ip);
+  if (!allowed.ok) return allowed;
+  const { token, sessionId } = await createSessionToken(config.sessionSecret, config.sessionTtlSeconds);
+  return { ok: true, token, sessionId };
+}
+
+// Called by the human check shown when the chat modal opens, so the visitor
+// passes Turnstile and the new-chat limits before the chat appears.
+export function createSessionHandler({ config, limits, verifyTurnstile, log = console }) {
+  return async function handleSession(request) {
+    const body = await readJson(request);
+    if (!body) return errorResponse('invalid_request');
+    if (honeypotFilled(body)) {
+      log.warn('Chat session rejected: honeypot filled');
+      return errorResponse('rejected');
+    }
+    if (!config.xaiApiKey || !config.sessionSecret) return errorResponse('unavailable');
+
+    const started = await startSession({
+      config,
+      limits,
+      verifyTurnstile,
+      turnstileToken: body.turnstileToken,
+      ip: clientIp(request.headers),
+      log,
+    });
+    if (!started.ok) return errorResponse(started.code);
+    return Response.json({ sessionToken: started.token }, { headers: NO_STORE });
+  };
+}
+
 export function createChatHandler({ config, limits, verifyTurnstile, getModel, streamText, log = console }) {
   return async function handleChat(request) {
     const body = await readJson(request);
@@ -78,21 +114,9 @@ export function createChatHandler({ config, limits, verifyTurnstile, getModel, s
       sessionId = session.sessionId;
     } else {
       if (transcript.userTurns !== 1) return errorResponse('session_expired');
-      if (config.turnstileSecret) {
-        const human = await verifyTurnstile({
-          secret: config.turnstileSecret,
-          token: body.turnstileToken,
-          ip,
-          log,
-        });
-        if (!human) return errorResponse('verification_failed');
-      }
-      const allowed = await limits.checkNewChat(ip);
-      if (!allowed.ok) return errorResponse(allowed.code);
-      ({ token: sessionToken, sessionId } = await createSessionToken(
-        config.sessionSecret,
-        config.sessionTtlSeconds
-      ));
+      const started = await startSession({ config, limits, verifyTurnstile, turnstileToken: body.turnstileToken, ip, log });
+      if (!started.ok) return errorResponse(started.code);
+      ({ token: sessionToken, sessionId } = started);
     }
 
     const turns = await limits.countTurn(sessionId);
