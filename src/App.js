@@ -6,6 +6,13 @@ function App() {
   const [currentText, setCurrentText] = useState('');
   const fullText = 'ButteredBothSides';
   const [textIndex, setTextIndex] = useState(0);
+  const [isChatModalOpen, setIsChatModalOpen] = useState(false);
+  const [hasOpenedChat, setHasOpenedChat] = useState(false);
+
+  const openChat = () => {
+    setHasOpenedChat(true);
+    setIsChatModalOpen(true);
+  };
 
   const shapes = useMemo(
     () =>
@@ -26,6 +33,20 @@ function App() {
       return () => clearTimeout(timeout);
     }
   }, [textIndex, fullText]);
+
+  useEffect(() => {
+    if (!isChatModalOpen) return;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setIsChatModalOpen(false);
+    };
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [isChatModalOpen]);
 
   return (
     <div className="App">
@@ -63,15 +84,17 @@ function App() {
             <span className="cursor">▌</span>
           </h1>
 
-          <div className="status-badge">
-            <span className="status-dot status-dot-active" />
-            <span className="status-label">status:</span>
-            <span className="status-value">taking on select projects</span>
-          </div>
+          <div className="hero-actions">
+            <div className="status-badge">
+              <span className="status-dot status-dot-active" />
+              <span className="status-label">status:</span>
+              <span className="status-value">taking on select projects</span>
+            </div>
 
-          <a href="#chat" className="hero-cta">
-            Start a project chat
-          </a>
+            <button onClick={openChat} className="hero-cta">
+              Start a project chat
+            </button>
+          </div>
         </header>
 
         <section className="intro-card">
@@ -213,25 +236,21 @@ function App() {
           </div>
         </div>
 
-        <section className="chat-section" id="chat">
+        <section className="contact-section" id="contact">
           <div className="form-header">
             <span className="form-prompt">&gt;_</span>
-            <h2>Tell us about your project</h2>
+            <h2>Get in Touch</h2>
           </div>
 
           <p className="form-intro">
-            Chat with our AI project interviewer. It&apos;ll ask a few questions to understand what
-            you&apos;re building, then pass the details to Nico for a personal follow-up.
+            Ready to talk about your project? Have a quick chat with our project interviewer, or
+            email us directly at{' '}
+            <a href="mailto:hello@butteredbothsides.com">hello@butteredbothsides.com</a>
           </p>
 
-          <Chat />
-
-          <div className="fallback-contact">
-            <p>
-              Prefer email?{' '}
-              <a href="mailto:hello@butteredbothsides.com">hello@butteredbothsides.com</a>
-            </p>
-          </div>
+          <button onClick={openChat} className="hero-cta contact-cta">
+            Start a project chat
+          </button>
         </section>
 
         <section className="privacy-section" id="privacy">
@@ -263,6 +282,53 @@ function App() {
           <span className="footer-copy">© {new Date().getFullYear()} Buttered Both Sides</span>
         </footer>
       </main>
+
+      {/* Chat Modal */}
+      {hasOpenedChat && (
+        <div
+          className="chat-modal-overlay"
+          hidden={!isChatModalOpen}
+          onClick={() => setIsChatModalOpen(false)}
+        >
+          <div
+            className="chat-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Project chat"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              className="chat-modal-close"
+              onClick={() => setIsChatModalOpen(false)}
+              aria-label="Close chat"
+            >
+              <span>✕</span>
+            </button>
+            
+            <div className="chat-modal-header">
+              <div className="form-header">
+                <span className="form-prompt">&gt;_</span>
+                <h2>Tell us about your project</h2>
+              </div>
+              <p className="form-intro">
+                Chat with our AI project interviewer. It&apos;ll ask a few questions to understand what
+                you&apos;re building, then pass the details to Nico for a personal follow-up.
+              </p>
+            </div>
+
+            <div className="chat-modal-content">
+              <Chat />
+            </div>
+
+            <div className="chat-modal-footer">
+              <p className="fallback-contact">
+                Prefer email?{' '}
+                <a href="mailto:hello@butteredbothsides.com">hello@butteredbothsides.com</a>
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
