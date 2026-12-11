@@ -1,273 +1,153 @@
 # Buttered Both Sides
 
-A software development studio website featuring an AI-powered project interviewer.
+The butteredbothsides.com one-pager: studio showcase plus an AI project interviewer that turns a short chat into a brief for Nico.
 
-## Features
+- Front end: Create React App (`src/`), deployed to Vercel as a static site.
+- API: Vercel Functions in `api/` (Hobby-plan friendly).
+  - `api/chat.mjs` (Edge runtime) streams the interview from xAI via the Vercel AI SDK (`@ai-sdk/xai`).
+  - `api/submit-brief.mjs` (Node.js runtime) generates the structured brief and delivers it by webhook and email.
+  - `api/_lib/` holds shared code; Vercel does not expose `_`-prefixed folders as routes.
 
-- **Studio showcase**: Case studies, services, and about sections
-- **AI project interviewer**: Conversational chat powered by xAI's Grok
-- **Dual delivery**: Project briefs sent via webhook (with HMAC signature) and email
-- **Abuse protection**: Cloudflare Turnstile, honeypot, rate limiting, and message caps
-- **Privacy-first**: POPIA-compliant data handling
+If the AI variables are missing, the site still builds and renders; the chat shows a friendly message and the `hello@butteredbothsides.com` mailto fallback.
 
-## Tech Stack
+## How the chat works
 
-- **Frontend**: React (Create React App)
-- **Backend**: Vercel Serverless Functions
-- **AI**: Vercel AI SDK + xAI provider (Grok 4.3)
-- **Rate limiting**: Upstash Redis
-- **Email**: Nodemailer + Zoho SMTP
-- **Bot protection**: Cloudflare Turnstile
+1. The visitor opens the chat modal. If Turnstile is configured, an interaction-only Cloudflare Turnstile check runs before the first message.
+2. The first message is checked server-side: Turnstile token, honeypot field, per-IP rate limit and the global daily cap. The server then issues a signed chat session token (HMAC, valid for 2 hours) that every later message carries, so Turnstile's single-use token is only spent once.
+3. Each message is capped in length, each chat in visitor turns (counted in Redis per session, and from the transcript as a backstop), and each reply in output tokens.
+4. The interviewer asks one question at a time (what, who for, what exists today, must-haves, timeline, ZAR budget band, name, email, optional phone and company, POPIA consent). It never quotes prices, timelines or commitments, ends off-topic chats, and treats visitor text as data rather than instructions.
+5. When it has enough, or after a few turns if the visitor wants to stop, the visitor ticks the POPIA consent box and presses **Send to Nico**.
+6. `api/submit-brief` checks the session and consent, has the AI fill a fixed JSON schema from the transcript (falling back to a transcript-only brief if that fails), refuses to send without an email address, allows one brief per chat, then sends it in parallel to:
+   - the webhook (`BRIEF_WEBHOOK_URL`), signed as described below, and
+   - `hello@butteredbothsides.com` via Zoho SMTP, with the visitor as reply-to.
+
+   A failed channel is logged and the visitor is still thanked; the other channel is the backup. Transcripts are not stored anywhere else. Redis only holds rate-limit counters, a per-chat turn counter and a "brief sent" flag, keyed by IP address or random session ID, and they expire within a day.
+
+## Environment variables
+
+Every variable is listed with comments in [`.env.example`](.env.example).
+
+| Variable | Required | Purpose |
+| --- | --- | --- |
+| `XAI_API_KEY` | For the chat | xAI API key |
+| `AI_MODEL` | No (`grok-4.3`) | Interview model |
+| `AI_BRIEF_MODEL` | No (`AI_MODEL`) | Brief extraction model |
+| `REACT_APP_TURNSTILE_SITE_KEY` | Recommended | Turnstile site key (build time) |
+| `TURNSTILE_SECRET_KEY` | Recommended | Turnstile secret key; set together with the site key |
+| `CHAT_SESSION_SECRET` | Recommended | Signs chat session tokens |
+| `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` | Recommended | Upstash Redis for rate limits (`KV_REST_API_URL` / `KV_REST_API_TOKEN` also work) |
+| `CHAT_RATE_LIMIT_PER_HOUR` | No (3) | New chats per IP per hour |
+| `CHAT_DAILY_CAP` | No (100) | New chats per day, site-wide |
+| `CHAT_MAX_USER_TURNS` | No (15) | Visitor messages per chat |
+| `CHAT_MAX_MESSAGE_CHARS` | No (2000) | Characters per visitor message |
+| `CHAT_MAX_OUTPUT_TOKENS` | No (400) | Tokens per interviewer reply |
+| `BRIEF_MAX_OUTPUT_TOKENS` | No (1500) | Tokens for the generated brief |
+| `BRIEF_WEBHOOK_URL` / `BRIEF_WEBHOOK_SECRET` | One channel needed | Webhook delivery |
+| `ZOHO_SMTP_HOST` / `ZOHO_SMTP_PORT` / `ZOHO_SMTP_USER` / `ZOHO_SMTP_PASSWORD` | One channel needed | Email delivery |
+| `BRIEF_EMAIL_TO` | No (`hello@butteredbothsides.com`) | Brief recipient |
 
 ## Setup
 
-### 1. Install Dependencies
+### xAI
+
+1. Sign in at [console.x.ai](https://console.x.ai) and create an API key.
+2. Under billing, buy prepaid credits and **turn auto top-up off**, so a spike can never cost more than the balance.
+3. Set `XAI_API_KEY`. Optionally set `AI_MODEL`.
+
+### Cloudflare Turnstile
+
+1. In the [Cloudflare dashboard](https://dash.cloudflare.com/), open **Turnstile** and add a widget (managed mode).
+2. Add `butteredbothsides.com`, `www.butteredbothsides.com` and your Vercel preview hostname (or `vercel.app`) to its hostnames, otherwise the check fails on previews.
+3. Set `REACT_APP_TURNSTILE_SITE_KEY` (site key) and `TURNSTILE_SECRET_KEY` (secret key), then redeploy: the site key is compiled into the front end.
+
+Set both keys or neither. With only the secret set, every chat fails verification.
+
+### Upstash Redis via the Vercel Marketplace
+
+1. In the Vercel project, open **Storage** (or **Integrations**) and add **Upstash for Redis** from the Marketplace, connected to this project for Production and Preview.
+2. The integration injects `KV_REST_API_URL` and `KV_REST_API_TOKEN`, which the API reads directly. A database created at [console.upstash.com](https://console.upstash.com/) works too, using `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`.
+3. Optionally tune `CHAT_RATE_LIMIT_PER_HOUR` and `CHAT_DAILY_CAP`.
+
+### Zoho SMTP
+
+1. In Zoho Mail, go to **My Account → Security → App Passwords** and generate one for the website.
+2. Set `ZOHO_SMTP_HOST` (`smtp.zoho.com`, or the `.eu`/`.in` host for your data centre), `ZOHO_SMTP_PORT` (`465`), `ZOHO_SMTP_USER` (the sending mailbox) and `ZOHO_SMTP_PASSWORD` (the app password).
+
+### Webhook
+
+1. Point `BRIEF_WEBHOOK_URL` at an HTTPS endpoint that accepts a JSON `POST` and returns a 2xx status within 10 seconds.
+2. Generate a secret, for example `openssl rand -hex 32`, and set it as `BRIEF_WEBHOOK_SECRET` on both sides.
+
+#### Signature header
+
+```
+X-Brief-Signature: sha256=<hex>
+```
+
+`<hex>` is the lowercase hex HMAC-SHA256 of the **raw request body** keyed with `BRIEF_WEBHOOK_SECRET`. Verify it against the raw bytes before parsing the JSON:
+
+```js
+const crypto = require('crypto');
+
+function isValidBrief(rawBody, header, secret) {
+  const expected = 'sha256=' + crypto.createHmac('sha256', secret).update(rawBody).digest('hex');
+  const a = Buffer.from(header || '');
+  const b = Buffer.from(expected);
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+```
+
+#### Brief JSON schema
+
+```jsonc
+{
+  "version": 1,
+  "id": "3f0c…",                     // chat session ID (UUID)
+  "submittedAt": "2026-12-11T10:00:00.000Z",
+  "source": "butteredbothsides.com chat",
+  "generation": "ai",                 // "fallback" if AI extraction failed
+  "contact": {
+    "name": "Thandi Mokoena",         // string | null
+    "email": "thandi@example.co.za",  // string, always present
+    "phone": null,                    // string | null
+    "company": null                   // string | null
+  },
+  "projectSummary": "A stock system for a hardware store…",
+  "audience": "The owner and three staff",   // string | null
+  "currentState": "Spreadsheets",            // string | null (what exists today)
+  "goals": ["…"],
+  "features": ["…"],
+  "timeline": "Before March",                // string | null
+  "budgetBand": "R50k – R150k",              // one of the bands below, "Other: …", or null
+  "openQuestions": ["…"],
+  "consent": { "popia": true, "method": "checkbox", "consentedAt": "2026-12-11T10:00:00.000Z" },
+  "transcript": [
+    { "role": "user", "content": "…" },
+    { "role": "assistant", "content": "…" }
+  ]
+}
+```
+
+Budget bands: `Under R50k`, `R50k – R150k`, `R150k – R350k`, `R350k – R750k`, `R750k+`, `Not sure yet`.
+
+## Local development
 
 ```bash
 npm install
+cp .env.example .env.local   # fill in what you need
+npx vercel dev               # front end and /api on one origin
 ```
 
-### 2. Configure Environment Variables
+`npm start` runs only the React dev server; without `vercel dev` the chat shows its fallback.
 
-Copy `.env.example` to `.env` and `.env.local`:
+## Tests and build
 
 ```bash
-cp .env.example .env
-cp .env.example .env.local
-```
-
-Then fill in the values:
-
-#### xAI API Key
-
-1. Go to [console.x.ai](https://console.x.ai)
-2. Create an account or sign in
-3. Navigate to API Keys
-4. Create a new API key
-5. **Important**: Set up prepaid credits and disable auto top-up to control costs
-6. Add the key to `XAI_API_KEY` in your `.env` files
-
-#### Cloudflare Turnstile
-
-1. Go to [Cloudflare Dashboard](https://dash.cloudflare.com/)
-2. Navigate to Turnstile
-3. Create a new site
-4. Copy the Site Key to `REACT_APP_TURNSTILE_SITE_KEY`
-5. Copy the Secret Key to `TURNSTILE_SECRET_KEY`
-
-#### Upstash Redis (via Vercel Marketplace)
-
-1. In your Vercel project dashboard, go to the Integrations tab
-2. Add the Upstash Redis integration
-3. Connect it to your project
-4. The environment variables will be automatically set in Vercel
-5. For local development, copy the values to your `.env.local`:
-   - `UPSTASH_REDIS_REST_URL`
-   - `UPSTASH_REDIS_REST_TOKEN`
-
-Alternatively, create directly at [console.upstash.com](https://console.upstash.com/).
-
-#### Zoho SMTP
-
-1. Go to [Zoho Mail settings](https://mail.zoho.com/)
-2. Navigate to Security > App Passwords
-3. Generate a new app-specific password
-4. Configure:
-   - `ZOHO_SMTP_HOST`: `smtp.zoho.com` (or `smtp.zoho.eu` for EU accounts)
-   - `ZOHO_SMTP_PORT`: `465` (SSL) or `587` (TLS)
-   - `ZOHO_SMTP_USER`: Your Zoho email address
-   - `ZOHO_SMTP_PASSWORD`: The app-specific password you generated
-
-#### Webhook Configuration
-
-1. Set up a webhook endpoint that can receive POST requests with JSON
-2. The endpoint will receive project briefs with this structure:
-
-```json
-{
-  "contact": {
-    "name": "string",
-    "email": "string",
-    "phone": "string (optional)",
-    "company": "string (optional)"
-  },
-  "projectSummary": "string",
-  "goals": ["string"],
-  "features": ["string"],
-  "timeline": "string",
-  "budgetBand": "string",
-  "openQuestions": ["string"],
-  "transcript": [
-    { "role": "user", "content": "string" },
-    { "role": "assistant", "content": "string" }
-  ],
-  "submittedAt": "ISO 8601 timestamp"
-}
-```
-
-3. Requests include an HMAC-SHA256 signature in the header:
-   - Header name: `X-Brief-Signature`
-   - Format: `sha256=<hmac_hex_digest>`
-   - Verify by computing HMAC-SHA256 of the request body using `BRIEF_WEBHOOK_SECRET`
-
-Example verification (Node.js):
-
-```javascript
-const crypto = require('crypto');
-
-function verifySignature(body, signature, secret) {
-  const expectedSignature = 'sha256=' + 
-    crypto.createHmac('sha256', secret)
-      .update(body)
-      .digest('hex');
-  return crypto.timingSafeEqual(
-    Buffer.from(signature),
-    Buffer.from(expectedSignature)
-  );
-}
-```
-
-4. Configure:
-   - `BRIEF_WEBHOOK_URL`: Your webhook endpoint URL
-   - `BRIEF_WEBHOOK_SECRET`: A strong random secret for HMAC signing
-
-### 3. Run Development Server
-
-```bash
-npm start
-```
-
-The app will open at [http://localhost:3000](http://localhost:3000).
-
-For local API testing with Vercel functions:
-
-```bash
-# Install Vercel CLI globally if you haven't
-npm install -g vercel
-
-# Run with Vercel dev server (handles /api routes)
-vercel dev
-```
-
-### 4. Build for Production
-
-```bash
+npm run test:api                 # API: signatures, sessions, limits, brief generation, handlers (mocked model)
+CI=true npm test                 # front end: page sections, chat modal and input focus
 npm run build
 ```
 
-The build output will be in the `build/` directory.
+## Icons
 
-## Deployment
-
-This project is designed for [Vercel](https://vercel.com/) deployment.
-
-### Deploy to Vercel
-
-1. Push your code to GitHub
-2. Import the repository in Vercel
-3. Configure environment variables in Vercel project settings
-4. Deploy
-
-Vercel will automatically:
-- Build the React app
-- Deploy serverless functions from `/api`
-- Handle environment variables
-- Provide preview URLs for pull requests
-
-### Environment Variables in Vercel
-
-Add all variables from `.env.example` to your Vercel project:
-
-1. Go to your Vercel project dashboard
-2. Navigate to Settings > Environment Variables
-3. Add each variable
-4. Redeploy for changes to take effect
-
-## Graceful Degradation
-
-If AI environment variables (`XAI_API_KEY`) are not configured:
-- The site will still build and render
-- The chat interface will show a fallback message directing users to email
-- Email contact link remains available
-
-## Rate Limiting Configuration
-
-Default rate limits (configurable in `/api/chat.js`):
-- 5 chats per IP per hour
-- 15 user messages maximum per chat
-- 2000 characters maximum per message
-- 500 tokens maximum per AI response
-
-## Privacy & POPIA Compliance
-
-- Full transcripts are delivered via webhook and email only
-- No persistent storage of chat data
-- xAI API data retention: 30 days (per their privacy policy, for abuse prevention)
-- Clear privacy notice displayed to users
-- Consent checkbox required before submission
-
-## Project Structure
-
-```
-butteredbothsides.com/
-├── api/                    # Vercel serverless functions
-│   ├── chat.js            # AI chat endpoint (streaming)
-│   └── submit-brief.js    # Brief submission (webhook + email)
-├── public/                # Static assets
-│   ├── sitemap.xml
-│   ├── robots.txt
-│   └── index.html
-├── src/
-│   ├── App.js            # Main app component
-│   ├── App.css           # Main styles
-│   ├── Chat.js           # Chat component
-│   ├── Chat.css          # Chat styles
-│   └── index.js
-├── .env.example          # Environment variables template
-├── package.json
-└── README.md
-```
-
-## Brief Schema
-
-When a user completes the chat interview and submits consent, a structured brief is generated:
-
-```typescript
-interface Brief {
-  contact: {
-    name: string;
-    email: string;
-    phone?: string;
-    company?: string;
-  };
-  projectSummary: string;
-  goals: string[];
-  features: string[];
-  timeline: string;
-  budgetBand: string;
-  openQuestions: string[];
-  transcript: Array<{
-    role: 'user' | 'assistant';
-    content: string;
-  }>;
-  submittedAt: string; // ISO 8601
-}
-```
-
-## Webhook Signature Verification
-
-The `X-Brief-Signature` header format is:
-
-```
-X-Brief-Signature: sha256=<hmac_hex_digest>
-```
-
-Where `<hmac_hex_digest>` is the HMAC-SHA256 hex digest of the raw request body, using `BRIEF_WEBHOOK_SECRET` as the key.
-
-## Support
-
-For questions or issues, contact [hello@butteredbothsides.com](mailto:hello@butteredbothsides.com).
-
-## License
-
-© 2026 Buttered Both Sides. All rights reserved.
+`scripts/generate-icons.js` writes the SVG sources, `scripts/generate-png-icons.js` renders the PNGs (Playwright), and `scripts/generate-favicon-ico.js` packs `favicon.ico`.
