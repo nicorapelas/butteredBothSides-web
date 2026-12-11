@@ -12,18 +12,19 @@
     "@upstash/ratelimit": "^2.2.4",
     "@upstash/redis": "^1.41.1",
     "ai": "^7.1.4",
-    "crypto-js": "^4.2.0",
     "nodemailer": "^10.6.6",
     "react": "^19.1.1",
     "react-dom": "^19.1.1",
     "react-scripts": "5.0.1",
-    "web-vitals": "^2.1.4"
+    "web-vitals": "^2.1.4",
+    "zod": "^4.6.7"
   },
   "scripts": {
     "start": "react-scripts start",
     "build": "react-scripts build",
     "test": "react-scripts test",
-    "eject": "react-scripts eject"
+    "eject": "react-scripts eject",
+    "test:api": "node --test 'tests/api/*.test.mjs'"
   },
   "eslintConfig": {
     "extends": [
@@ -45,8 +46,6 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.65.2",
-    "playwright": "^1.65.2",
-    "png-to-ico": "^3.0.2",
-    "to-ico": "^1.1.5"
+    "playwright": "^1.65.2"
   }
 }
