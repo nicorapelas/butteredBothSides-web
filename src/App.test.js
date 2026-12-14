@@ -29,6 +29,17 @@ test('the project chat opens in a modal with the message field focused', () => {
   expect(within(dialog).queryByText(/quick check before we chat/i)).not.toBeInTheDocument();
 });
 
+test('suggested replies are stacked and labelled A to D', async () => {
+  render(<App />);
+  userEvent.click(screen.getAllByRole('button', { name: /start a project chat/i })[0]);
+  const option = await screen.findByRole('button', { name: /A\s*A website/i }, { timeout: 8000 });
+  expect(option).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: /B\s*A mobile app/i })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: /C\s*Business software/i })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: /D\s*Something more complex/i })).toBeInTheDocument();
+  expect(screen.getByRole('textbox', { name: 'Message' })).toHaveFocus();
+});
+
 test('closing and reopening the modal keeps focus on the message field', () => {
   render(<App />);
   userEvent.click(screen.getAllByRole('button', { name: /start a project chat/i })[0]);

@@ -58,8 +58,16 @@ function Chat({ active = true, onShowPrivacy }) {
   });
 
   useEffect(() => {
-    if (active && canType && !isSending) inputRef.current?.focus({ preventScroll: true });
-  }, [active, canType, isSending]);
+    if (!active || !canType || isSending) return undefined;
+    const focusInput = () => inputRef.current?.focus({ preventScroll: true });
+    focusInput();
+    const frame = requestAnimationFrame(focusInput);
+    const timer = setTimeout(focusInput, 50);
+    return () => {
+      cancelAnimationFrame(frame);
+      clearTimeout(timer);
+    };
+  }, [active, canType, isSending, openingDone]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
@@ -260,7 +268,7 @@ function Chat({ active = true, onShowPrivacy }) {
 
       {canType && suggestions.length > 0 && (
         <div className="chat-suggestions" role="group" aria-label="Suggested replies">
-          {suggestions.map((suggestion) => (
+          {suggestions.map((suggestion, index) => (
             <button
               key={suggestion.label}
               type="button"
@@ -270,7 +278,8 @@ function Chat({ active = true, onShowPrivacy }) {
                 inputRef.current?.focus({ preventScroll: true });
               }}
             >
-              {suggestion.label}
+              <span className="chat-suggestion-letter">{String.fromCharCode(65 + index)}</span>
+              <span>{suggestion.label}</span>
             </button>
           ))}
         </div>
