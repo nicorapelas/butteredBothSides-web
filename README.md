@@ -12,8 +12,8 @@ If the AI variables are missing, the site still builds and renders; the chat sho
 
 ## How the chat works
 
-1. The visitor clicks "Start a project chat". If Turnstile is configured, the modal first shows a "Quick check before we chat" step with Cloudflare's "Verify you are human" widget, and the chat only appears once it passes.
-2. `api/chat-session.mjs` checks the Turnstile token with Cloudflare, plus the per-IP rate limit and the global daily cap, then issues a signed chat session token (HMAC, valid for 2 hours) that every message and the brief must carry. Without Turnstile configured, the chat opens straight away and these checks run on the first message instead.
+1. The visitor clicks "Start a project chat". The modal opens and a scripted greeting types itself out. The greeting is picked at random from a fixed list, so it does not call the model. Suggested replies appear above the message box and fill the input when clicked.
+2. The first message is checked server-side for the honeypot field, the per-IP rate limit and the global daily cap. The server then issues a signed chat session token (HMAC, valid for 2 hours) that every later message carries.
 3. Each message is capped in length, each chat in visitor turns (counted in Redis per session, and from the transcript as a backstop), and each reply in output tokens.
 4. The interviewer asks one question at a time (what, who for, what exists today, must-haves, timeline, ZAR budget band, name, email, optional phone and company, POPIA consent). It never quotes prices, timelines or commitments, ends off-topic chats, and treats visitor text as data rather than instructions.
 5. When it has enough, or after a few turns if the visitor wants to stop, the visitor ticks the POPIA consent box and presses **Send to Nico**.

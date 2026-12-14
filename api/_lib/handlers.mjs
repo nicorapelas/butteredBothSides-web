@@ -52,11 +52,7 @@ async function readJson(request) {
 
 const honeypotFilled = (body) => typeof body.website === 'string' && body.website.trim() !== '';
 
-async function startSession({ config, limits, verifyTurnstile, turnstileToken, ip, log }) {
-  if (config.turnstileSecret) {
-    const human = await verifyTurnstile({ secret: config.turnstileSecret, token: turnstileToken, ip, log });
-    if (!human) return { ok: false, code: 'verification_failed' };
-  }
+async function startSession({ config, limits, ip }) {
   const allowed = await limits.checkNewChat(ip);
   if (!allowed.ok) return allowed;
   const { token, sessionId } = await createSessionToken(config.sessionSecret, config.sessionTtlSeconds);
@@ -78,10 +74,7 @@ export function createSessionHandler({ config, limits, verifyTurnstile, log = co
     const started = await startSession({
       config,
       limits,
-      verifyTurnstile,
-      turnstileToken: body.turnstileToken,
       ip: clientIp(request.headers),
-      log,
     });
     if (!started.ok) return errorResponse(started.code);
     return Response.json({ sessionToken: started.token }, { headers: NO_STORE });
@@ -114,7 +107,7 @@ export function createChatHandler({ config, limits, verifyTurnstile, getModel, s
       sessionId = session.sessionId;
     } else {
       if (transcript.userTurns !== 1) return errorResponse('session_expired');
-      const started = await startSession({ config, limits, verifyTurnstile, turnstileToken: body.turnstileToken, ip, log });
+      const started = await startSession({ config, limits, ip });
       if (!started.ok) return errorResponse(started.code);
       ({ token: sessionToken, sessionId } = started);
     }

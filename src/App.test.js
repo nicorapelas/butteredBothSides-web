@@ -26,6 +26,7 @@ test('the project chat opens in a modal with the message field focused', () => {
 
   const dialog = screen.getByRole('dialog', { name: /project chat/i });
   expect(within(dialog).getByRole('textbox', { name: 'Message' })).toHaveFocus();
+  expect(within(dialog).queryByText(/quick check before we chat/i)).not.toBeInTheDocument();
 });
 
 test('closing and reopening the modal keeps focus on the message field', () => {

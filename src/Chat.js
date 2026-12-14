@@ -1,13 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { pickOpening, suggestionsFor } from './chatOpenings';
 import './Chat.css';
 
-const TURNSTILE_SITE_KEY = process.env.REACT_APP_TURNSTILE_SITE_KEY;
-const TURNSTILE_SCRIPT = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
 const CONTACT_EMAIL = 'hello@butteredbothsides.com';
 const MAX_MESSAGE_CHARS = 2000;
 const MIN_TURNS_FOR_MANUAL_SUBMIT = 3;
 const MARKERS = /<<(READY|END)>>/g;
 const PARTIAL_MARKER = /<<?[A-Z]*>?$/;
+const TYPE_MS = 18;
 
 const NOTICES = {
   unavailable: "The project chat isn't available right now, sorry.",
@@ -24,20 +24,8 @@ const NOTICES = {
 
 const visibleText = (text) => text.replace(MARKERS, '').replace(PARTIAL_MARKER, '').trim();
 
-let turnstileScript;
-function loadTurnstile() {
-  if (window.turnstile) return Promise.resolve(window.turnstile);
-  if (!turnstileScript) {
-    turnstileScript = new Promise((resolve, reject) => {
-      const script = document.createElement('script');
-      script.src = TURNSTILE_SCRIPT;
-      script.async = true;
-      script.onload = () => resolve(window.turnstile);
-      script.onerror = reject;
-      document.head.appendChild(script);
-    });
-  }
-  return turnstileScript;
+function prefersReducedMotion() {
+  return typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 }
 
 function Chat({ active = true, onShowPrivacy }) {
@@ -45,13 +33,15 @@ function Chat({ active = true, onShowPrivacy }) {
   const [input, setInput] = useState('');
   const [honeypot, setHoneypot] = useState('');
   const [isSending, setIsSending] = useState(false);
-  const [phase, setPhase] = useState(TURNSTILE_SITE_KEY ? 'verifying' : 'chatting');
+  const [phase, setPhase] = useState('chatting');
   const [notice, setNotice] = useState(null);
   const [consent, setConsent] = useState(false);
+  const [openingDone, setOpeningDone] = useState(false);
+  const [openingTyping, setOpeningTyping] = useState(false);
 
   const sessionTokenRef = useRef(null);
-  const turnstileWidgetRef = useRef(null);
-  const turnstileContainerRef = useRef(null);
+  const openingRef = useRef(null);
+  const openingStartedRef = useRef(false);
   const messagesEndRef = useRef(null);
   const inputRef = useRef(null);
 
@@ -61,71 +51,60 @@ function Chat({ active = true, onShowPrivacy }) {
     sessionTokenRef.current &&
     (phase === 'ready' || phase === 'submitting' || (canType && userTurns >= MIN_TURNS_FOR_MANUAL_SUBMIT));
 
+  const suggestions = suggestionsFor(messages, {
+    openingDone,
+    busy: isSending || openingTyping,
+    canType,
+  });
+
   useEffect(() => {
     if (active && canType && !isSending) inputRef.current?.focus({ preventScroll: true });
   }, [active, canType, isSending]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
-  }, [messages, notice, phase]);
+  }, [messages, notice, phase, openingTyping]);
 
   useEffect(() => {
-    if (!TURNSTILE_SITE_KEY) return undefined;
-    let cancelled = false;
+    if (!active || openingStartedRef.current) return undefined;
+    openingStartedRef.current = true;
+    const text = pickOpening();
+    openingRef.current = text;
 
-    const startSession = async (turnstileToken) => {
-      setNotice(null);
-      try {
-        const response = await fetch('/api/chat-session', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ turnstileToken }),
-        });
-        const data = await response.json().catch(() => ({}));
-        if (cancelled) return;
-        if (response.ok && data.sessionToken) {
-          sessionTokenRef.current = data.sessionToken;
-          window.turnstile?.remove(turnstileWidgetRef.current);
-          turnstileWidgetRef.current = null;
-          setPhase('chatting');
-          return;
-        }
-        if (data.code === 'verification_failed') {
-          window.turnstile?.reset(turnstileWidgetRef.current);
-          setNotice({ text: "That didn't work. Please try the check again." });
-          return;
-        }
-        block(data.code);
-      } catch {
-        if (!cancelled) block('network');
+    if (prefersReducedMotion()) {
+      setMessages([{ role: 'assistant', content: text }]);
+      setOpeningDone(true);
+      return undefined;
+    }
+
+    setOpeningTyping(true);
+    setMessages([{ role: 'assistant', content: '' }]);
+    let index = 0;
+    const timer = setInterval(() => {
+      index += 1;
+      setMessages([{ role: 'assistant', content: text.slice(0, index) }]);
+      if (index >= text.length) {
+        clearInterval(timer);
+        setOpeningTyping(false);
+        setOpeningDone(true);
       }
-    };
-
-    loadTurnstile()
-      .then((turnstile) => {
-        if (cancelled || !turnstileContainerRef.current || turnstileWidgetRef.current !== null) return;
-        turnstileWidgetRef.current = turnstile.render(turnstileContainerRef.current, {
-          sitekey: TURNSTILE_SITE_KEY,
-          theme: 'dark',
-          appearance: 'always',
-          callback: startSession,
-          'error-callback': () => {
-            setNotice({ text: "The check couldn't load properly. Refresh the page to try again.", email: true });
-          },
-        });
-      })
-      .catch(() => {
-        if (!cancelled) block('verification_failed');
-      });
-    return () => {
-      cancelled = true;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    }, TYPE_MS);
+    return () => clearInterval(timer);
+  }, [active]);
 
   const block = (code) => {
     setPhase(code === 'turn_limit' ? 'ready' : 'blocked');
     setNotice({ text: NOTICES[code] || NOTICES.network, email: code !== 'turn_limit' });
+  };
+
+  const conversation = () => {
+    const opening = openingRef.current;
+    if (!opening) return messages;
+    if (messages.length === 0) return [{ role: 'assistant', content: opening }];
+    if (messages[0].role === 'assistant') {
+      return [{ role: 'assistant', content: opening }, ...messages.slice(1)];
+    }
+    return messages;
   };
 
   const handleSend = async (e) => {
@@ -133,8 +112,10 @@ function Chat({ active = true, onShowPrivacy }) {
     const text = input.trim();
     if (!text || isSending || !canType) return;
 
-    const history = [...messages, { role: 'user', content: text }];
+    const history = [...conversation(), { role: 'user', content: text }];
     setMessages(history);
+    setOpeningTyping(false);
+    setOpeningDone(true);
     setInput('');
     setNotice(null);
     setIsSending(true);
@@ -153,7 +134,7 @@ function Chat({ active = true, onShowPrivacy }) {
       if (!response.ok) {
         const { code } = await response.json().catch(() => ({}));
         if (code === 'message_too_long') {
-          setMessages(messages);
+          setMessages(history.slice(0, -1));
           setInput(text);
           setNotice({ text: `Please keep each message under ${MAX_MESSAGE_CHARS} characters.` });
           return;
@@ -203,7 +184,7 @@ function Chat({ active = true, onShowPrivacy }) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           sessionToken: sessionTokenRef.current,
-          transcript: messages,
+          transcript: conversation(),
           consent: true,
           website: honeypot,
         }),
@@ -235,31 +216,19 @@ function Chat({ active = true, onShowPrivacy }) {
   };
 
   const lastMessage = messages[messages.length - 1];
-  const showTyping = isSending && lastMessage?.role === 'user';
+  const showTyping = (isSending && lastMessage?.role === 'user') || (openingTyping && !lastMessage?.content);
 
   return (
     <div className="chat-container">
       <div className="chat-messages" aria-live="polite">
-        {phase === 'verifying' && (
-          <div className="chat-gate">
-            <p className="chat-gate-title">Quick check before we chat</p>
-            <p>This keeps bots out of the chat. It only takes a second.</p>
-            <div className="chat-turnstile" ref={turnstileContainerRef} />
-          </div>
-        )}
-
-        {messages.length === 0 && phase !== 'verifying' && phase !== 'blocked' && (
-          <div className="chat-welcome">
-            <p>Hey there! I&apos;m here to learn about your project.</p>
-            <p>Tell me what you&apos;re looking to build, and I&apos;ll ask a few questions to get the details.</p>
-          </div>
-        )}
-
         {messages.map((msg, i) =>
           msg.content ? (
             <div key={i} className={`chat-message chat-message-${msg.role}`}>
               <div className="chat-message-label">{msg.role === 'user' ? 'You' : 'Interviewer'}</div>
-              <div className="chat-message-content">{msg.content}</div>
+              <div className="chat-message-content">
+                {msg.content}
+                {openingTyping && i === 0 ? <span className="chat-caret" aria-hidden="true" /> : null}
+              </div>
             </div>
           ) : null
         )}
@@ -289,6 +258,24 @@ function Chat({ active = true, onShowPrivacy }) {
         <div ref={messagesEndRef} />
       </div>
 
+      {canType && suggestions.length > 0 && (
+        <div className="chat-suggestions" role="group" aria-label="Suggested replies">
+          {suggestions.map((suggestion) => (
+            <button
+              key={suggestion.label}
+              type="button"
+              className="chat-suggestion"
+              onClick={() => {
+                setInput(suggestion.text);
+                inputRef.current?.focus({ preventScroll: true });
+              }}
+            >
+              {suggestion.label}
+            </button>
+          ))}
+        </div>
+      )}
+
       {canType && (
         <form className="chat-input-form" onSubmit={handleSend}>
           <div className="honeypot" aria-hidden="true">
@@ -307,7 +294,7 @@ function Chat({ active = true, onShowPrivacy }) {
             ref={inputRef}
             type="text"
             className="chat-input"
-            placeholder={messages.length ? 'Type your reply…' : 'What would you like built?'}
+            placeholder={userTurns ? 'Type your reply…' : 'What would you like built?'}
             aria-label="Message"
             value={input}
             onChange={(e) => setInput(e.target.value)}
