@@ -1,6 +1,6 @@
 import { createSessionToken, verifySessionToken } from './crypto.mjs';
 import { SYSTEM_PROMPT, clientIp, sanitiseTranscript } from './interview.mjs';
-import { buildBrief } from './brief.mjs';
+import { applyConfirmedContact, buildBrief, readConfirmedContact } from './brief.mjs';
 
 const MESSAGES = {
   invalid_request: "That request didn't look right.",
@@ -15,6 +15,8 @@ const MESSAGES = {
   message_too_long: 'That message is too long.',
   consent_required: 'Please tick the consent box first.',
   missing_email: 'Nico needs an email address to reply to.',
+  missing_name: 'Please add your name.',
+  invalid_contact: 'Please check the contact details.',
   already_submitted: 'This brief has already been sent.',
 };
 
@@ -31,6 +33,8 @@ const STATUS = {
   message_too_long: 413,
   consent_required: 400,
   missing_email: 422,
+  missing_name: 422,
+  invalid_contact: 422,
   already_submitted: 409,
 };
 
@@ -160,14 +164,24 @@ export function createSubmitBriefHandler({
     const transcript = sanitiseTranscript(body.transcript, config);
     if (!transcript.ok) return errorResponse(transcript.code);
 
-    const brief = await buildBrief({
-      model: config.xaiApiKey ? getModel(config.briefModel) : null,
-      messages: transcript.messages,
-      sessionId: session.sessionId,
-      maxOutputTokens: config.briefMaxOutputTokens,
-      now: now(),
-      log,
-    });
+    let confirmed = null;
+    if (body.contact !== undefined) {
+      const parsed = readConfirmedContact(body.contact);
+      if (!parsed.ok) return errorResponse(parsed.code);
+      confirmed = parsed.contact;
+    }
+
+    const brief = applyConfirmedContact(
+      await buildBrief({
+        model: config.xaiApiKey ? getModel(config.briefModel) : null,
+        messages: transcript.messages,
+        sessionId: session.sessionId,
+        maxOutputTokens: config.briefMaxOutputTokens,
+        now: now(),
+        log,
+      }),
+      confirmed
+    );
     if (!brief.contact.email) return errorResponse('missing_email');
 
     if (!(await limits.claimBrief(session.sessionId))) return errorResponse('already_submitted');

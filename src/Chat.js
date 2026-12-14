@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { pickOpening, suggestionsFor } from './chatOpenings';
+import { contactFromMessages, isValidEmail, isValidPhone } from './contactDetails';
 import './Chat.css';
 
 const CONTACT_EMAIL = 'hello@butteredbothsides.com';
@@ -19,7 +20,10 @@ const NOTICES = {
   network: 'Something went wrong on our side.',
   turn_limit: "That's as long as one chat can go. Tick the box below to send Nico what we have.",
   ended: 'This chat has ended.',
-  missing_email: "Nico needs an email address to reply to. Pop it in the chat, then try again.",
+  missing_email: 'Please add an email address Nico can reply to.',
+  missing_name: 'Please add your name.',
+  invalid_contact: 'Please check the contact details.',
+  send_failed: "The brief couldn't be sent. Please try again.",
 };
 
 const visibleText = (text) => text.replace(MARKERS, '').replace(PARTIAL_MARKER, '').trim();
@@ -38,6 +42,11 @@ function Chat({ active = true, onShowPrivacy }) {
   const [consent, setConsent] = useState(false);
   const [openingDone, setOpeningDone] = useState(false);
   const [openingTyping, setOpeningTyping] = useState(false);
+  const [contact, setContact] = useState({ name: '', email: '', phone: '', company: '' });
+  const [contactError, setContactError] = useState('');
+  const [thanks, setThanks] = useState(null);
+  const touchedRef = useRef({ name: false, email: false, phone: false, company: false });
+  const nameRef = useRef(null);
 
   const sessionTokenRef = useRef(null);
   const openingRef = useRef(null);
@@ -49,16 +58,32 @@ function Chat({ active = true, onShowPrivacy }) {
   const userTurns = messages.filter((m) => m.role === 'user').length;
   const showSubmit =
     sessionTokenRef.current &&
+    phase !== 'done' &&
     (phase === 'ready' || phase === 'submitting' || (canType && userTurns >= MIN_TURNS_FOR_MANUAL_SUBMIT));
+  const showChatInput = canType && phase !== 'ready' && phase !== 'submitting';
 
   const suggestions = suggestionsFor(messages, {
     openingDone,
     busy: isSending || openingTyping,
-    canType,
+    canType: showChatInput,
   });
 
   useEffect(() => {
-    if (!active || !canType || isSending) return undefined;
+    const offered = contactFromMessages(messages);
+    setContact((current) => ({
+      name: touchedRef.current.name ? current.name : offered.name || current.name,
+      email: touchedRef.current.email ? current.email : offered.email || current.email,
+      phone: touchedRef.current.phone ? current.phone : offered.phone || current.phone,
+      company: touchedRef.current.company ? current.company : offered.company || current.company,
+    }));
+  }, [messages]);
+
+  useEffect(() => {
+    if (active && showSubmit && phase !== 'submitting') nameRef.current?.focus({ preventScroll: true });
+  }, [active, showSubmit, phase]);
+
+  useEffect(() => {
+    if (!active || !showChatInput || !canType || isSending) return undefined;
     const focusInput = () => inputRef.current?.focus({ preventScroll: true });
     focusInput();
     const frame = requestAnimationFrame(focusInput);
@@ -67,7 +92,7 @@ function Chat({ active = true, onShowPrivacy }) {
       cancelAnimationFrame(frame);
       clearTimeout(timer);
     };
-  }, [active, canType, isSending, openingDone]);
+  }, [active, canType, isSending, openingDone, showChatInput]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
@@ -180,11 +205,39 @@ function Chat({ active = true, onShowPrivacy }) {
     }
   };
 
-  const handleSubmitBrief = async () => {
-    if (!consent || phase === 'submitting') return;
+  const updateContact = (field) => (event) => {
+    touchedRef.current[field] = true;
+    setContact((current) => ({ ...current, [field]: event.target.value }));
+    setContactError('');
+  };
+
+  const handleSubmitBrief = async (event) => {
+    event.preventDefault();
+    if (phase === 'submitting') return;
+    const name = contact.name.trim();
+    const email = contact.email.trim();
+    const phone = contact.phone.trim();
+    if (!name) {
+      setContactError(NOTICES.missing_name);
+      return;
+    }
+    if (!isValidEmail(email)) {
+      setContactError(NOTICES.missing_email);
+      return;
+    }
+    if (!isValidPhone(phone)) {
+      setContactError('Please check the phone number, or leave it blank.');
+      return;
+    }
+    if (!consent) {
+      setContactError('Please tick the consent box first.');
+      return;
+    }
+
     const previousPhase = phase;
     setPhase('submitting');
     setNotice(null);
+    setContactError('');
 
     try {
       const response = await fetch('/api/submit-brief', {
@@ -194,32 +247,26 @@ function Chat({ active = true, onShowPrivacy }) {
           sessionToken: sessionTokenRef.current,
           transcript: conversation(),
           consent: true,
+          contact: { name, email, phone, company: contact.company.trim() },
           website: honeypot,
         }),
       });
       const data = await response.json().catch(() => ({}));
 
       if (response.ok || data.code === 'already_submitted') {
+        setThanks({ name, email });
         setPhase('done');
-        setMessages((current) => [
-          ...current,
-          {
-            role: 'assistant',
-            content:
-              "Thanks so much! Your brief is on its way to Nico, and he'll be in touch personally. " +
-              `If you don't hear back within a few working days, email ${CONTACT_EMAIL}.`,
-          },
-        ]);
         return;
       }
-      if (data.code === 'missing_email') {
-        setPhase(previousPhase === 'ready' ? 'ready' : 'chatting');
-        setNotice({ text: NOTICES.missing_email });
+      setPhase(previousPhase === 'ready' ? 'ready' : 'chatting');
+      if (data.code === 'missing_email' || data.code === 'missing_name' || data.code === 'invalid_contact') {
+        setContactError(NOTICES[data.code]);
         return;
       }
-      block(data.code);
+      setContactError(NOTICES[data.code] || NOTICES.send_failed);
     } catch {
-      block('network');
+      setPhase(previousPhase === 'ready' ? 'ready' : 'chatting');
+      setContactError(NOTICES.send_failed);
     }
   };
 
@@ -266,7 +313,7 @@ function Chat({ active = true, onShowPrivacy }) {
         <div ref={messagesEndRef} />
       </div>
 
-      {canType && suggestions.length > 0 && (
+      {showChatInput && suggestions.length > 0 && (
         <div className="chat-suggestions" role="group" aria-label="Suggested replies">
           {suggestions.map((suggestion, index) => (
             <button
@@ -285,7 +332,7 @@ function Chat({ active = true, onShowPrivacy }) {
         </div>
       )}
 
-      {canType && (
+      {showChatInput && (
         <form className="chat-input-form" onSubmit={handleSend}>
           <div className="honeypot" aria-hidden="true">
             <label htmlFor="chat-website">Website</label>
@@ -322,7 +369,55 @@ function Chat({ active = true, onShowPrivacy }) {
       )}
 
       {showSubmit && (
-        <div className="chat-consent">
+        <form className="chat-contact" onSubmit={handleSubmitBrief}>
+          <p className="chat-contact-title">Where should Nico reply?</p>
+          <div className="chat-contact-grid">
+            <label>
+              Name
+              <input
+                ref={nameRef}
+                name="name"
+                autoComplete="name"
+                value={contact.name}
+                onChange={updateContact('name')}
+                disabled={phase === 'submitting'}
+                required
+              />
+            </label>
+            <label>
+              Email
+              <input
+                name="email"
+                type="email"
+                autoComplete="email"
+                value={contact.email}
+                onChange={updateContact('email')}
+                disabled={phase === 'submitting'}
+                required
+              />
+            </label>
+            <label>
+              Phone <span>(optional)</span>
+              <input
+                name="phone"
+                type="tel"
+                autoComplete="tel"
+                value={contact.phone}
+                onChange={updateContact('phone')}
+                disabled={phase === 'submitting'}
+              />
+            </label>
+            <label>
+              Company <span>(optional)</span>
+              <input
+                name="company"
+                autoComplete="organization"
+                value={contact.company}
+                onChange={updateContact('company')}
+                disabled={phase === 'submitting'}
+              />
+            </label>
+          </div>
           <label className="chat-consent-label">
             <input
               type="checkbox"
@@ -347,19 +442,34 @@ function Chat({ active = true, onShowPrivacy }) {
               .
             </span>
           </label>
-          <button
-            className="chat-submit-brief-btn"
-            onClick={handleSubmitBrief}
-            disabled={!consent || phase === 'submitting' || isSending}
-          >
-            {phase === 'submitting' ? 'Sending…' : 'Send to Nico'}
+          {contactError && (
+            <p className="chat-contact-error" role="alert">
+              {contactError}
+            </p>
+          )}
+          <button className="chat-submit-brief-btn" type="submit" disabled={phase === 'submitting' || isSending}>
+            Send to Nico
           </button>
+        </form>
+      )}
+
+      {phase === 'done' && thanks && (
+        <div className="chat-complete-message" role="status">
+          <p>
+            Thank you very much, {thanks.name.replace(/[.!?]+$/, '')}. We'll contact you at {thanks.email}.
+          </p>
+          <p className="chat-complete-note">
+            If you don't hear back within a few working days, email {CONTACT_EMAIL}.
+          </p>
         </div>
       )}
 
-      {phase === 'done' && (
-        <div className="chat-complete-message" role="status">
-          <p>✓ Brief sent to Nico</p>
+      {phase === 'submitting' && (
+        <div className="chat-sending" role="status" aria-live="assertive">
+          <div className="chat-sending-card">
+            <span className="chat-sending-spinner" aria-hidden="true" />
+            <p>Sending your brief to Nico…</p>
+          </div>
         </div>
       )}
     </div>

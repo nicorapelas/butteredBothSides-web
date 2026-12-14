@@ -1,7 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  applyConfirmedContact,
   buildBrief,
+  readConfirmedContact,
   deliverEmail,
   deliverWebhook,
   formatBriefHtml,
@@ -77,6 +79,32 @@ test('falls back to a transcript-only brief when the model fails or is not confi
     assert.match(brief.openQuestions[0], /automatic summary failed/i);
     assert.equal(brief.transcript.length, 5);
   }
+});
+
+test('confirmed contact details from the form replace the extracted ones', async () => {
+  const brief = await buildBrief({
+    model: jsonModel(EXTRACTED),
+    messages: MESSAGES,
+    sessionId: 's',
+    maxOutputTokens: 1000,
+    now: NOW,
+  });
+  const parsed = readConfirmedContact({
+    name: 'Thandi M.',
+    email: 'hello@example.co.za',
+    phone: '082 555 0142',
+    company: '',
+  });
+  assert.equal(parsed.ok, true);
+  const confirmed = applyConfirmedContact(brief, parsed.contact);
+  assert.deepEqual(confirmed.contact, {
+    name: 'Thandi M.',
+    email: 'hello@example.co.za',
+    phone: '082 555 0142',
+    company: null,
+  });
+  assert.equal(readConfirmedContact({ name: '', email: 'a@b.co', phone: '' }).code, 'missing_name');
+  assert.equal(readConfirmedContact({ name: 'Thandi', email: 'nope', phone: '' }).code, 'missing_email');
 });
 
 test('email formats escape visitor-supplied HTML', async () => {

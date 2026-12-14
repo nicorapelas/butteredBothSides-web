@@ -350,6 +350,112 @@
   font-size: 0.9rem;
 }
 
+.chat-complete-note {
+  margin-top: 0.5rem;
+  color: #a8a8bc;
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 0.8rem;
+}
+
+.chat-contact {
+  margin-top: 0.75rem;
+  padding-top: 0.85rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+
+.chat-contact-title {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.8rem;
+  color: #e8e8f0;
+}
+
+.chat-contact-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.6rem;
+}
+
+.chat-contact label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.75rem;
+  color: #a8a8bc;
+}
+
+.chat-contact label span {
+  color: #6e6e84;
+}
+
+.chat-contact input[type='text'],
+.chat-contact input[type='email'],
+.chat-contact input[type='tel'],
+.chat-contact input:not([type]) {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 0.9rem;
+  padding: 0.55rem 0.7rem;
+  background: rgba(0, 0, 0, 0.4);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 6px;
+  color: #e8e8f0;
+}
+
+.chat-contact input:focus {
+  outline: none;
+  border-color: rgba(0, 255, 213, 0.5);
+  box-shadow: 0 0 0 3px rgba(0, 255, 213, 0.1);
+}
+
+.chat-contact-error {
+  color: #ff8fb3;
+  font-size: 0.85rem;
+}
+
+.chat-sending {
+  position: fixed;
+  inset: 0;
+  z-index: 400;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(5, 5, 10, 0.88);
+  backdrop-filter: blur(6px);
+}
+
+.chat-sending-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+  color: #e8e8f0;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.9rem;
+}
+
+.chat-sending-spinner {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 3px solid rgba(0, 255, 213, 0.2);
+  border-top-color: #00ffd5;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (max-width: 768px) {
+  .chat-contact-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 @media (max-width: 768px) {
   .chat-container {
     padding: 1rem;

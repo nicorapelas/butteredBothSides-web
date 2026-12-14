@@ -178,12 +178,20 @@ async function briefSetup({ webhook = { ok: true }, email = { ok: true }, limits
 
 test('a consented brief is generated on the server and sent to both channels', async () => {
   const { handler, token, sessionId, delivered } = await briefSetup();
-  const response = await handler(postJson(BRIEF_URL, { sessionToken: token, transcript: SAMPLE_TRANSCRIPT, consent: true }));
+  const response = await handler(
+    postJson(BRIEF_URL, {
+      sessionToken: token,
+      transcript: SAMPLE_TRANSCRIPT,
+      consent: true,
+      contact: { name: 'Thandi M.', email: 'hello@example.co.za', phone: '082 555 0142', company: '' },
+    })
+  );
 
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), { ok: true, id: sessionId, delivered: 2 });
   assert.equal(delivered.webhook[0], delivered.email[0]);
-  assert.equal(delivered.webhook[0].contact.name, 'Thandi Mokoena');
+  assert.equal(delivered.webhook[0].contact.name, 'Thandi M.');
+  assert.equal(delivered.webhook[0].contact.email, 'hello@example.co.za');
   assert.equal(delivered.webhook[0].transcript.length, 5);
 });
 
