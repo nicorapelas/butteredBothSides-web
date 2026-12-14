@@ -42,6 +42,7 @@ function Chat({ active = true, onShowPrivacy }) {
   const [consent, setConsent] = useState(false);
   const [openingDone, setOpeningDone] = useState(false);
   const [openingTyping, setOpeningTyping] = useState(false);
+  const [replyTyping, setReplyTyping] = useState(false);
   const [contact, setContact] = useState({ name: '', email: '', phone: '', company: '' });
   const [contactError, setContactError] = useState('');
   const [thanks, setThanks] = useState(null);
@@ -186,11 +187,23 @@ function Chat({ active = true, onShowPrivacy }) {
         const { done, value } = await reader.read();
         if (done) break;
         raw += decoder.decode(value, { stream: true });
-        setMessages([...history, { role: 'assistant', content: visibleText(raw) }]);
       }
 
-      if (!visibleText(raw)) throw new Error('Empty reply');
-      setMessages([...history, { role: 'assistant', content: visibleText(raw) }]);
+      const reply = visibleText(raw);
+      if (!reply) throw new Error('Empty reply');
+
+      if (prefersReducedMotion()) {
+        setMessages([...history, { role: 'assistant', content: reply }]);
+      } else {
+        setReplyTyping(true);
+        setMessages([...history, { role: 'assistant', content: '' }]);
+        for (let index = 1; index <= reply.length; index += 1) {
+          setMessages([...history, { role: 'assistant', content: reply.slice(0, index) }]);
+          await new Promise((resolve) => setTimeout(resolve, TYPE_MS));
+        }
+        setMessages([...history, { role: 'assistant', content: reply }]);
+        setReplyTyping(false);
+      }
       if (raw.includes('<<END>>')) {
         setPhase('ended');
         setNotice({ text: NOTICES.ended, email: true });
@@ -199,9 +212,11 @@ function Chat({ active = true, onShowPrivacy }) {
       }
     } catch {
       setMessages(history);
+      setReplyTyping(false);
       block('network');
     } finally {
       setIsSending(false);
+      setReplyTyping(false);
     }
   };
 
@@ -282,7 +297,9 @@ function Chat({ active = true, onShowPrivacy }) {
               <div className="chat-message-label">{msg.role === 'user' ? 'You' : 'Interviewer'}</div>
               <div className="chat-message-content">
                 {msg.content}
-                {openingTyping && i === 0 ? <span className="chat-caret" aria-hidden="true" /> : null}
+                {(openingTyping && i === 0) || (replyTyping && i === messages.length - 1) ? (
+                  <span className="chat-caret" aria-hidden="true" />
+                ) : null}
               </div>
             </div>
           ) : null
