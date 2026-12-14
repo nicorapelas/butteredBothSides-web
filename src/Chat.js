@@ -367,7 +367,13 @@ function Chat({ active = true, onShowPrivacy }) {
             ref={inputRef}
             type="text"
             className="chat-input"
-            placeholder={userTurns ? 'Type your reply…' : 'What would you like built?'}
+            placeholder={
+              suggestions.length > 0
+                ? 'Or type your reply…'
+                : userTurns
+                  ? 'Type your reply…'
+                  : 'What would you like built?'
+            }
             aria-label="Message"
             value={input}
             onChange={(e) => setInput(e.target.value)}
