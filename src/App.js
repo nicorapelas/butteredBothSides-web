@@ -325,7 +325,7 @@ function App() {
               </div>
               <p className="form-intro">
                 Chat with our AI project interviewer. It&apos;ll ask a few questions to understand what
-                you&apos;re building, then pass the details to Nico for a personal follow-up.
+                you&apos;re building, then pass the details to Nico (founder) for a personal follow-up.
               </p>
             </div>
 

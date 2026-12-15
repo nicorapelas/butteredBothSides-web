@@ -1,12 +1,12 @@
 // Scripted openings, played locally so the first greeting costs no API credits.
 export const OPENINGS = [
-  "Hey there. I'm here to learn about your project. Tell me what you're looking to build, and I'll ask a few questions so Nico can follow up.",
+  "Hey there. I'm here to learn about your project. Tell me what you're looking to build, and I'll ask a few questions so Nico (the founder) can follow up.",
   "Hi, good to meet you. Tell me a little about what you'd like built, and I'll help shape it into a brief.",
   "Hello. Whether it's a website, an app or something more involved, start with what you have in mind.",
   "Welcome. I'd like to understand the project in your own words. What are you hoping to build?",
   "Hi there. Share the idea, even if it's still rough, and I'll ask one question at a time from there.",
   "Good to have you here. What would you like Buttered Both Sides to help you build?",
-  "Hey. Tell me what you're looking to build, and I'll gather the details Nico needs to follow up.",
+  "Hey. Tell me what you're looking to build, and I'll gather the details Nico (the founder) needs to follow up.",
 ];
 
 export function pickOpening(random = Math.random) {
@@ -79,8 +79,8 @@ const BUDGET = [
 
 export const HANDOFF = [
   {
-    label: 'Yes, pass this to Nico',
-    text: 'Yes, please pass this to Nico so he can follow up.',
+    label: 'Yes, pass this to Nico (founder)',
+    text: 'Yes, please pass this to Nico (founder) so he can follow up.',
     action: 'handoff',
   },
   {
@@ -93,7 +93,10 @@ export const HANDOFF = [
 const asks = (text, pattern) => pattern.test(text);
 
 export function isHandoffOffer(text) {
-  return asks(String(text).toLowerCase(), /\b(pass (it|this) to nico|shall i pass|follow up|keep chatting|keep going|decent picture)\b/);
+  return asks(
+    String(text).toLowerCase(),
+    /\b(pass (it|this) to nico|nico \(founder\)|shall i pass|follow up|keep chatting|keep going|decent picture)\b/
+  );
 }
 
 function projectKind(messages) {

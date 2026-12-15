@@ -35,7 +35,7 @@ test('budget questions offer bands, and a soft handoff offer shows yes or contin
     {
       role: 'assistant',
       content:
-        "I've got a decent picture of this. Shall I pass it to Nico so he can follow up, or shall we keep chatting for a bit?",
+        "I've got a decent picture of this. Shall I pass it to Nico (the founder) so he can follow up, or shall we keep chatting for a bit?",
     },
   ];
   expect(isHandoffOffer(handoff[1].content)).toBe(true);
