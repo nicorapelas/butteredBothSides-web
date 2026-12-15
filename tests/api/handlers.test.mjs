@@ -42,15 +42,14 @@ async function errorCode(response) {
   return (await response.json()).code;
 }
 
-test('a first message is verified, rate-limited and streamed with a session token', async () => {
+test('a first message is rate-limited and streamed with a session token', async () => {
   const { handler, turnstileCalls, limits } = chatHandler();
-  const response = await handler(postJson(CHAT_URL, { messages: firstMessage, turnstileToken: 'ts-ok' }));
+  const response = await handler(postJson(CHAT_URL, { messages: firstMessage }));
 
   assert.equal(response.status, 200);
   assert.equal(await response.text(), 'Lekker! Who is it for?');
   assert.ok(response.headers.get('x-chat-session'));
-  assert.equal(turnstileCalls[0].token, 'ts-ok');
-  assert.equal(turnstileCalls[0].ip, '203.0.113.7');
+  assert.equal(turnstileCalls.length, 0);
   assert.deepEqual(limits.calls.checkNewChat, ['203.0.113.7']);
   assert.equal(limits.calls.countTurn.length, 1);
 });
@@ -67,15 +66,10 @@ test('follow-up messages use the session and skip Turnstile and the new-chat lim
   assert.equal(limits.calls.checkNewChat.length, 0);
 });
 
-test('chat rejects bots, failed verification, missing sessions and forged tokens', async () => {
+test('chat rejects bots, missing sessions and forged tokens', async () => {
   let { handler } = chatHandler();
   let response = await handler(postJson(CHAT_URL, { messages: firstMessage, website: 'http://spam' }));
   assert.equal(await errorCode(response), 'rejected');
-
-  ({ handler } = chatHandler({ human: false }));
-  response = await handler(postJson(CHAT_URL, { messages: firstMessage }));
-  assert.equal(response.status, 403);
-  assert.equal(await errorCode(response), 'verification_failed');
 
   ({ handler } = chatHandler());
   response = await handler(postJson(CHAT_URL, { messages: SAMPLE_TRANSCRIPT, turnstileToken: 'ts' }));
@@ -88,7 +82,7 @@ test('chat rejects bots, failed verification, missing sessions and forged tokens
 test('chat enforces the rate limit, daily cap, turn cap and message length', async () => {
   for (const code of ['rate_limited', 'daily_cap']) {
     const { handler } = chatHandler({ limits: fakeLimits({ newChat: { ok: false, code } }) });
-    const response = await handler(postJson(CHAT_URL, { messages: firstMessage, turnstileToken: 'ts' }));
+    const response = await handler(postJson(CHAT_URL, { messages: firstMessage }));
     assert.equal(response.status, 429);
     assert.equal(await errorCode(response), code);
   }
@@ -112,17 +106,11 @@ test('chat enforces the rate limit, daily cap, turn cap and message length', asy
   assert.equal(response.status, 413);
 });
 
-test('chat reports unavailable without an xAI key, and skips Turnstile when not configured', async () => {
-  let { handler } = chatHandler({ config: testConfig({ xaiApiKey: '' }) });
-  let response = await handler(postJson(CHAT_URL, { messages: firstMessage }));
+test('chat reports unavailable without an xAI key', async () => {
+  const { handler } = chatHandler({ config: testConfig({ xaiApiKey: '' }) });
+  const response = await handler(postJson(CHAT_URL, { messages: firstMessage }));
   assert.equal(response.status, 503);
   assert.equal(await errorCode(response), 'unavailable');
-
-  let turnstileCalls;
-  ({ handler, turnstileCalls } = chatHandler({ config: testConfig({ turnstileSecret: '' }) }));
-  response = await handler(postJson(CHAT_URL, { messages: firstMessage }));
-  assert.equal(response.status, 200);
-  assert.equal(turnstileCalls.length, 0);
 });
 
 function sessionHandler({ config = testConfig(), limits = fakeLimits(), human = true } = {}) {
@@ -139,39 +127,18 @@ function sessionHandler({ config = testConfig(), limits = fakeLimits(), human = 
   return { handler, turnstileCalls, limits, config };
 }
 
-test('the human check at chat open issues a session that the chat accepts', async () => {
+test('a chat session can start without a human check', async () => {
   const { handler, turnstileCalls, limits, config } = sessionHandler();
-  const response = await handler(postJson(SESSION_URL, { turnstileToken: 'ts-ok' }));
+  const response = await handler(postJson(SESSION_URL, {}));
   assert.equal(response.status, 200);
   const { sessionToken } = await response.json();
-  assert.equal(turnstileCalls[0].token, 'ts-ok');
+  assert.equal(turnstileCalls.length, 0);
   assert.deepEqual(limits.calls.checkNewChat, ['203.0.113.7']);
 
   const chat = chatHandler({ config });
   const reply = await chat.handler(postJson(CHAT_URL, { messages: firstMessage, sessionToken }));
   assert.equal(reply.status, 200);
-  assert.equal(chat.turnstileCalls.length, 0);
   assert.equal(chat.limits.calls.checkNewChat.length, 0);
-});
-
-test('the human check rejects failed or missing Turnstile, bots and limited visitors', async () => {
-  let { handler } = sessionHandler({ human: false });
-  let response = await handler(postJson(SESSION_URL, {}));
-  assert.equal(response.status, 403);
-  assert.equal(await errorCode(response), 'verification_failed');
-
-  ({ handler } = sessionHandler());
-  response = await handler(postJson(SESSION_URL, { turnstileToken: 'ts', website: 'spam' }));
-  assert.equal(await errorCode(response), 'rejected');
-
-  ({ handler } = sessionHandler({ limits: fakeLimits({ newChat: { ok: false, code: 'daily_cap' } }) }));
-  response = await handler(postJson(SESSION_URL, { turnstileToken: 'ts' }));
-  assert.equal(response.status, 429);
-  assert.equal(await errorCode(response), 'daily_cap');
-
-  ({ handler } = sessionHandler({ config: testConfig({ xaiApiKey: '' }) }));
-  response = await handler(postJson(SESSION_URL, { turnstileToken: 'ts' }));
-  assert.equal(await errorCode(response), 'unavailable');
 });
 
 const EXTRACTED = {
@@ -211,12 +178,20 @@ async function briefSetup({ webhook = { ok: true }, email = { ok: true }, limits
 
 test('a consented brief is generated on the server and sent to both channels', async () => {
   const { handler, token, sessionId, delivered } = await briefSetup();
-  const response = await handler(postJson(BRIEF_URL, { sessionToken: token, transcript: SAMPLE_TRANSCRIPT, consent: true }));
+  const response = await handler(
+    postJson(BRIEF_URL, {
+      sessionToken: token,
+      transcript: SAMPLE_TRANSCRIPT,
+      consent: true,
+      contact: { name: 'Thandi M.', email: 'hello@example.co.za', phone: '082 555 0142', company: '' },
+    })
+  );
 
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), { ok: true, id: sessionId, delivered: 2 });
   assert.equal(delivered.webhook[0], delivered.email[0]);
-  assert.equal(delivered.webhook[0].contact.name, 'Thandi Mokoena');
+  assert.equal(delivered.webhook[0].contact.name, 'Thandi M.');
+  assert.equal(delivered.webhook[0].contact.email, 'hello@example.co.za');
   assert.equal(delivered.webhook[0].transcript.length, 5);
 });
 

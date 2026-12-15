@@ -104,6 +104,31 @@ export function assembleBrief({ fields, messages, sessionId, now = new Date(), g
   };
 }
 
+export function readConfirmedContact(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { ok: false, code: 'invalid_contact' };
+  const name = cleanText(raw.name, 120);
+  const email = cleanText(raw.email, 254);
+  const phone = cleanText(raw.phone, 40);
+  const company = cleanText(raw.company, 120);
+  if (!name) return { ok: false, code: 'missing_name' };
+  if (!email || !EMAIL_PATTERN.test(email)) return { ok: false, code: 'missing_email' };
+  if (phone && !/^[+()\d\s.-]{7,40}$/.test(phone)) return { ok: false, code: 'invalid_contact' };
+  return { ok: true, contact: { name, email, phone, company } };
+}
+
+export function applyConfirmedContact(brief, contact) {
+  if (!contact) return brief;
+  return {
+    ...brief,
+    contact: {
+      name: contact.name,
+      email: contact.email,
+      phone: contact.phone,
+      company: contact.company || brief.contact.company,
+    },
+  };
+}
+
 export async function buildBrief({ model, messages, sessionId, maxOutputTokens, now, log = console }) {
   if (model) {
     try {
