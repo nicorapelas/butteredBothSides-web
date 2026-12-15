@@ -77,12 +77,24 @@ const BUDGET = [
   { label: 'Not sure yet', text: "We're not sure of the budget yet." },
 ];
 
-const CONSENT = [
-  { label: "Yes, that's fine", text: "Yes, that's fine." },
-  { label: 'Yes, please keep in touch', text: 'Yes, please keep these details so you can contact me.' },
+export const HANDOFF = [
+  {
+    label: 'Yes, pass this to Nico',
+    text: 'Yes, please pass this to Nico so he can follow up.',
+    action: 'handoff',
+  },
+  {
+    label: "No, let's keep chatting",
+    text: "No, let's keep chatting for a bit.",
+    action: 'continue',
+  },
 ];
 
 const asks = (text, pattern) => pattern.test(text);
+
+export function isHandoffOffer(text) {
+  return asks(String(text).toLowerCase(), /\b(pass (it|this) to nico|shall i pass|follow up|keep chatting|keep going|decent picture)\b/);
+}
 
 function projectKind(messages) {
   const said = messages
@@ -99,7 +111,7 @@ function projectKind(messages) {
 
 // Suggestions fill the input so they can be edited. They follow the latest
 // question, and stay hidden when a free answer such as a name or email is needed.
-export function suggestionsFor(messages, { openingDone, busy, canType }) {
+export function suggestionsFor(messages, { openingDone, busy, canType, offeringHandoff = false }) {
   if (!openingDone || busy || !canType) return [];
 
   const users = messages.filter((message) => message.role === 'user');
@@ -109,8 +121,9 @@ export function suggestionsFor(messages, { openingDone, busy, canType }) {
   if (!last || last.role !== 'assistant') return [];
   const question = last.content.toLowerCase();
 
+  if (offeringHandoff || isHandoffOffer(question)) return HANDOFF;
+
   if (asks(question, /\b(name|email|e-mail|phone|company|contact)\b/)) return [];
-  if (asks(question, /\b(happy|consent|keep these|contact you|popia)\b/)) return CONSENT;
   if (asks(question, /\b(budget|rand|afford|invest)\b/)) return BUDGET;
   if (asks(question, /\b(timeline|deadline|when would|how soon|by when)\b/)) return TIMELINE;
   if (asks(question, /\b(feature|must-have|must have|important)\b/)) return FEATURES;

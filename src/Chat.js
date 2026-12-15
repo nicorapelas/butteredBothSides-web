@@ -5,8 +5,7 @@ import './Chat.css';
 
 const CONTACT_EMAIL = 'hello@butteredbothsides.com';
 const MAX_MESSAGE_CHARS = 2000;
-const MIN_TURNS_FOR_MANUAL_SUBMIT = 3;
-const MARKERS = /<<(READY|END)>>/g;
+const MARKERS = /<<(READY|HANDOFF|END)>>/g;
 const PARTIAL_MARKER = /<<?[A-Z]*>?$/;
 const TYPE_MS = 18;
 
@@ -18,13 +17,16 @@ const NOTICES = {
   session_expired: 'This chat session has expired. Refresh the page to start again.',
   rejected: "Sorry, that message couldn't be sent.",
   network: 'Something went wrong on our side.',
-  turn_limit: "That's as long as one chat can go. Tick the box below to send Nico what we have.",
+  turn_limit: "That's as long as one chat can go. You can still email Nico if you'd like.",
   ended: 'This chat has ended.',
   missing_email: 'Please add an email address Nico can reply to.',
   missing_name: 'Please add your name.',
   invalid_contact: 'Please check the contact details.',
   send_failed: "The brief couldn't be sent. Please try again.",
 };
+
+const HANDOFF_CONFIRM =
+  'Lekker. Fill in how Nico should reach you below, then send it when you\'re happy.';
 
 const visibleText = (text) => text.replace(MARKERS, '').replace(PARTIAL_MARKER, '').trim();
 
@@ -43,6 +45,7 @@ function Chat({ active = true, onShowPrivacy }) {
   const [openingDone, setOpeningDone] = useState(false);
   const [openingTyping, setOpeningTyping] = useState(false);
   const [replyTyping, setReplyTyping] = useState(false);
+  const [offeringHandoff, setOfferingHandoff] = useState(false);
   const [contact, setContact] = useState({ name: '', email: '', phone: '', company: '' });
   const [contactError, setContactError] = useState('');
   const [thanks, setThanks] = useState(null);
@@ -55,18 +58,16 @@ function Chat({ active = true, onShowPrivacy }) {
   const messagesEndRef = useRef(null);
   const inputRef = useRef(null);
 
-  const canType = phase === 'chatting' || phase === 'ready';
+  const canType = phase === 'chatting';
   const userTurns = messages.filter((m) => m.role === 'user').length;
-  const showSubmit =
-    sessionTokenRef.current &&
-    phase !== 'done' &&
-    (phase === 'ready' || phase === 'submitting' || (canType && userTurns >= MIN_TURNS_FOR_MANUAL_SUBMIT));
-  const showChatInput = canType && phase !== 'ready' && phase !== 'submitting';
+  const showSubmit = phase === 'ready' || phase === 'submitting';
+  const showChatInput = canType && !showSubmit;
 
   const suggestions = suggestionsFor(messages, {
     openingDone,
-    busy: isSending || openingTyping,
+    busy: isSending || openingTyping || replyTyping,
     canType: showChatInput,
+    offeringHandoff,
   });
 
   useEffect(() => {
@@ -127,8 +128,9 @@ function Chat({ active = true, onShowPrivacy }) {
   }, [active]);
 
   const block = (code) => {
-    setPhase(code === 'turn_limit' ? 'ready' : 'blocked');
-    setNotice({ text: NOTICES[code] || NOTICES.network, email: code !== 'turn_limit' });
+    setPhase('blocked');
+    setOfferingHandoff(false);
+    setNotice({ text: NOTICES[code] || NOTICES.network, email: true });
   };
 
   const conversation = () => {
@@ -141,15 +143,39 @@ function Chat({ active = true, onShowPrivacy }) {
     return messages;
   };
 
-  const handleSend = async (e) => {
-    e.preventDefault();
-    const text = input.trim();
+  const typeReply = async (history, reply) => {
+    if (prefersReducedMotion()) {
+      setMessages([...history, { role: 'assistant', content: reply }]);
+      return;
+    }
+    setReplyTyping(true);
+    setMessages([...history, { role: 'assistant', content: '' }]);
+    for (let index = 1; index <= reply.length; index += 1) {
+      setMessages([...history, { role: 'assistant', content: reply.slice(0, index) }]);
+      await new Promise((resolve) => setTimeout(resolve, TYPE_MS));
+    }
+    setMessages([...history, { role: 'assistant', content: reply }]);
+    setReplyTyping(false);
+  };
+
+  const acceptHandoff = async (choiceText) => {
+    const history = [...conversation(), { role: 'user', content: choiceText }];
+    setMessages(history);
+    setInput('');
+    setOfferingHandoff(false);
+    setOpeningDone(true);
+    await typeReply(history, HANDOFF_CONFIRM);
+    setPhase('ready');
+  };
+
+  const sendMessage = async (text) => {
     if (!text || isSending || !canType) return;
 
     const history = [...conversation(), { role: 'user', content: text }];
     setMessages(history);
     setOpeningTyping(false);
     setOpeningDone(true);
+    setOfferingHandoff(false);
     setInput('');
     setNotice(null);
     setIsSending(true);
@@ -192,23 +218,15 @@ function Chat({ active = true, onShowPrivacy }) {
       const reply = visibleText(raw);
       if (!reply) throw new Error('Empty reply');
 
-      if (prefersReducedMotion()) {
-        setMessages([...history, { role: 'assistant', content: reply }]);
-      } else {
-        setReplyTyping(true);
-        setMessages([...history, { role: 'assistant', content: '' }]);
-        for (let index = 1; index <= reply.length; index += 1) {
-          setMessages([...history, { role: 'assistant', content: reply.slice(0, index) }]);
-          await new Promise((resolve) => setTimeout(resolve, TYPE_MS));
-        }
-        setMessages([...history, { role: 'assistant', content: reply }]);
-        setReplyTyping(false);
-      }
+      await typeReply(history, reply);
       if (raw.includes('<<END>>')) {
         setPhase('ended');
         setNotice({ text: NOTICES.ended, email: true });
       } else if (raw.includes('<<READY>>')) {
+        setOfferingHandoff(false);
         setPhase('ready');
+      } else if (raw.includes('<<HANDOFF>>')) {
+        setOfferingHandoff(true);
       }
     } catch {
       setMessages(history);
@@ -218,6 +236,25 @@ function Chat({ active = true, onShowPrivacy }) {
       setIsSending(false);
       setReplyTyping(false);
     }
+  };
+
+  const handleSend = async (e) => {
+    e.preventDefault();
+    await sendMessage(input.trim());
+  };
+
+  const handleSuggestion = async (suggestion) => {
+    if (isSending || replyTyping || openingTyping) return;
+    if (suggestion.action === 'handoff') {
+      await acceptHandoff(suggestion.text);
+      return;
+    }
+    if (suggestion.action === 'continue') {
+      await sendMessage(suggestion.text);
+      return;
+    }
+    setInput(suggestion.text);
+    inputRef.current?.focus({ preventScroll: true });
   };
 
   const updateContact = (field) => (event) => {
@@ -337,10 +374,7 @@ function Chat({ active = true, onShowPrivacy }) {
               key={suggestion.label}
               type="button"
               className="chat-suggestion"
-              onClick={() => {
-                setInput(suggestion.text);
-                inputRef.current?.focus({ preventScroll: true });
-              }}
+              onClick={() => handleSuggestion(suggestion)}
             >
               <span className="chat-suggestion-letter">{String.fromCharCode(65 + index)}</span>
               <span>{suggestion.label}</span>

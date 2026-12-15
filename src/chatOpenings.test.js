@@ -1,4 +1,4 @@
-import { OPENINGS, pickOpening, suggestionsFor } from './chatOpenings';
+import { HANDOFF, OPENINGS, isHandoffOffer, pickOpening, suggestionsFor } from './chatOpenings';
 
 const ready = { openingDone: true, busy: false, canType: true };
 
@@ -23,16 +23,25 @@ test('a website answer gets website follow-ups', () => {
   expect(suggestionsFor(messages, ready).map((item) => item.label)).toContain('An online shop');
 });
 
-test('name and email questions hide suggestions, and budget questions offer bands', () => {
-  const base = [
-    { role: 'user', content: 'A website' },
-    { role: 'assistant', content: 'What is your name and email address?' },
-  ];
-  expect(suggestionsFor(base, ready)).toEqual([]);
-
+test('budget questions offer bands, and a soft handoff offer shows yes or continue', () => {
   const budget = [
     { role: 'user', content: 'A website' },
     { role: 'assistant', content: 'Do you have a budget range in mind?' },
   ];
   expect(suggestionsFor(budget, ready).map((item) => item.label)).toContain('Not sure yet');
+
+  const handoff = [
+    { role: 'user', content: 'A website for our bakery' },
+    {
+      role: 'assistant',
+      content:
+        "I've got a decent picture of this. Shall I pass it to Nico so he can follow up, or shall we keep chatting for a bit?",
+    },
+  ];
+  expect(isHandoffOffer(handoff[1].content)).toBe(true);
+  expect(suggestionsFor(handoff, ready)).toEqual(HANDOFF);
+  expect(suggestionsFor(handoff, { ...ready, offeringHandoff: true }).map((item) => item.action)).toEqual([
+    'handoff',
+    'continue',
+  ]);
 });
