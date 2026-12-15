@@ -45,3 +45,55 @@ test('budget questions offer bands, and a soft handoff offer shows yes or contin
     'continue',
   ]);
 });
+
+test('an existing-setup question offers what is in place, even after a mobile app was chosen', () => {
+  const messages = [
+    { role: 'assistant', content: OPENINGS[0] },
+    { role: 'user', content: "I'd like a mobile application built." },
+    { role: 'assistant', content: 'Who is this for?' },
+    { role: 'user', content: "It's for the public." },
+    {
+      role: 'assistant',
+      content:
+        'Got it, aimed at the public. Is there anything already in place, like a website or existing process?',
+    },
+  ];
+  expect(suggestionsFor(messages, ready).map((item) => item.label)).toEqual([
+    'Starting fresh',
+    'Spreadsheets',
+    'An existing website',
+    'A manual process',
+  ]);
+});
+
+test('audience, platforms and app purpose each stay on their own question', () => {
+  const prior = [
+    { role: 'assistant', content: OPENINGS[0] },
+    { role: 'user', content: "I'd like a mobile application built." },
+  ];
+  const labels = (question) =>
+    suggestionsFor([...prior, { role: 'assistant', content: question }], ready).map((item) => item.label);
+
+  expect(labels('Who is this for?')).toEqual(['Our customers', 'Our staff', 'The public', 'A small team']);
+  expect(labels('Should it run on iPhone, Android, or both?')).toEqual([
+    'iPhone and Android',
+    'iPhone only',
+    'Android only',
+    'Not sure on platforms',
+  ]);
+  expect(labels('What should the app help people do?')).toEqual([
+    'Bookings or orders',
+    'Accounts and logins',
+    'Updates and content',
+    'Not sure yet',
+  ]);
+  expect(labels('Could you tell me a bit more about the idea?')).toEqual([]);
+});
+
+test('a budget question that says already still offers budget bands', () => {
+  const messages = [
+    { role: 'user', content: "I'd like a mobile application built." },
+    { role: 'assistant', content: 'Do you already have a budget in mind?' },
+  ];
+  expect(suggestionsFor(messages, ready).map((item) => item.label)).toContain('Under R50k');
+});

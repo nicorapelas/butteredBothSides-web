@@ -29,9 +29,16 @@ const WEBSITE = [
 ];
 
 const MOBILE = [
-  { label: 'For our customers', text: 'The app is mainly for our customers.' },
-  { label: 'For our staff', text: 'The app is mainly for our staff.' },
+  { label: 'Bookings or orders', text: 'People should be able to book or order in the app.' },
+  { label: 'Accounts and logins', text: 'People should have an account they can log into.' },
+  { label: 'Updates and content', text: 'It should share updates and content with people.' },
+  { label: 'Not sure yet', text: "We're still working out exactly what the app should do." },
+];
+
+const PLATFORMS = [
   { label: 'iPhone and Android', text: 'It should work on both iPhone and Android.' },
+  { label: 'iPhone only', text: 'It only needs to work on iPhone.' },
+  { label: 'Android only', text: 'It only needs to work on Android.' },
   { label: 'Not sure on platforms', text: "We're not sure yet which phones it needs to support." },
 ];
 
@@ -106,14 +113,34 @@ function projectKind(messages) {
     .join(' ')
     .toLowerCase();
   if (/\b(shop|store|e-?commerce|woocommerce|sell online)\b/.test(said)) return 'shop';
-  if (/\b(mobile|iphone|android|app)\b/.test(said)) return 'mobile';
-  if (/\b(website|web site|site|brochure)\b/.test(said)) return 'website';
+  if (/\b(mobile|iphone|android)\b/.test(said)) return 'mobile';
+  if (/\b(website|web site|web app|site|brochure)\b/.test(said)) return 'website';
+  if (/\bapp\b/.test(said)) return 'mobile';
   if (/\b(software|system|platform|internal|tool|dashboard)\b/.test(said)) return 'software';
   return 'general';
 }
 
+// The interviewer often acknowledges the last answer, then asks one question.
+// Buttons should follow that question, not the acknowledgement.
+function latestQuestion(content) {
+  const text = String(content).replace(/\s+/g, ' ').trim();
+  const sentences = text.split(/(?<=[?.!])\s+/).filter(Boolean);
+  for (let index = sentences.length - 1; index >= 0; index -= 1) {
+    if (sentences[index].includes('?')) return sentences[index].toLowerCase();
+  }
+  return (sentences[sentences.length - 1] || text).toLowerCase();
+}
+
+function suggestionsForKind(messages) {
+  const kind = projectKind(messages);
+  if (kind === 'website' || kind === 'shop') return WEBSITE;
+  if (kind === 'mobile') return MOBILE;
+  if (kind === 'software') return SOFTWARE;
+  return STARTERS;
+}
+
 // Suggestions fill the input so they can be edited. They follow the latest
-// question, and stay hidden when a free answer such as a name or email is needed.
+// question. An unmatched question shows no buttons, so a wrong reply is never offered.
 export function suggestionsFor(messages, { openingDone, busy, canType, offeringHandoff = false }) {
   if (!openingDone || busy || !canType) return [];
 
@@ -122,21 +149,35 @@ export function suggestionsFor(messages, { openingDone, busy, canType, offeringH
 
   const last = messages[messages.length - 1];
   if (!last || last.role !== 'assistant') return [];
-  const question = last.content.toLowerCase();
 
-  if (offeringHandoff || isHandoffOffer(question)) return HANDOFF;
+  const full = last.content.toLowerCase();
+  if (offeringHandoff || isHandoffOffer(full)) return HANDOFF;
 
-  if (asks(question, /\b(name|email|e-mail|phone|company|contact)\b/)) return [];
-  if (asks(question, /\b(budget|rand|afford|invest)\b/)) return BUDGET;
-  if (asks(question, /\b(timeline|deadline|when would|how soon|by when)\b/)) return TIMELINE;
-  if (asks(question, /\b(feature|must-have|must have|important)\b/)) return FEATURES;
-  if (asks(question, /\b(exist|today|currently|at the moment|already have|right now)\b/)) return CURRENT;
-  if (asks(question, /\b(who|for whom|users|audience)\b/)) return AUDIENCE;
+  const question = latestQuestion(last.content);
 
-  if (users.length > 2) return [];
-  const kind = projectKind(messages);
-  if (kind === 'website' || kind === 'shop') return WEBSITE;
-  if (kind === 'mobile') return MOBILE;
-  if (kind === 'software') return SOFTWARE;
-  return STARTERS;
+  if (asks(question, /\b(your name|email|e-mail|phone|company name)\b/)) return [];
+  if (asks(question, /\b(budget|rand|afford|invest|spend)\b/)) return BUDGET;
+  if (asks(question, /\b(timeline|deadline|how soon|by when|how quickly|time ?frame|when (?:would|do|should|can))\b/)) {
+    return TIMELINE;
+  }
+  if (asks(question, /\b(features?|must-?haves?|must have|most important)\b/)) return FEATURES;
+  if (asks(question, /\b(platforms?|iphones?|android|phones?|devices?|ios|app store|play store)\b/)) {
+    return PLATFORMS;
+  }
+  if (asks(question, /\b(already|existing|exists|in place|currently|right now|at the moment|today|what do you use)\b/)) {
+    return CURRENT;
+  }
+  if (asks(question, /\b(?:who's|who(?:\s+is|\s+are|\s+will|\s+uses|\s+for)?|for whom|users|audience|aimed at|is (?:it|this|that) for)\b/)) {
+    return AUDIENCE;
+  }
+  if (
+    asks(
+      question,
+      /\b(what (?:should|would|do you|are you|are we|kind|sort|you (?:want|need))|which (?:kind|type)|kind of|type of|help people|looking to build|have in mind|hoping to|want(?:ed)? (?:to be )?built|like (?:us )?to build)\b/
+    )
+  ) {
+    return suggestionsForKind(messages);
+  }
+
+  return [];
 }
